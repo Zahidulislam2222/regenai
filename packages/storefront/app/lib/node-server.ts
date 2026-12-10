@@ -157,11 +157,28 @@ function reservedAssetPath(pathname: string): boolean {
   return pathname === '/favicon.svg' || pathname.startsWith('/assets/') || pathname.startsWith('/media/');
 }
 
-function protectHtmlResponse(response: Response): Response {
+/**
+ * HTML, route data (`.data` / turbo-stream), anything setting a cookie and
+ * anything without its own cache policy may carry per-visitor state, so shared
+ * caches must not store it. Responses that explicitly choose a policy and set
+ * no cookie (robots, sitemap) keep their own header.
+ */
+function protectPrivateResponse(response: Response, pathname: string): Response {
   const contentType = response.headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase();
-  if (contentType !== 'text/html') return response;
+  let policy: string | null = null;
+  if (contentType === 'text/html') {
+    policy = 'private, no-store, no-transform';
+  } else if (
+    pathname.endsWith('.data')
+    || contentType === 'text/x-script'
+    || response.headers.has('set-cookie')
+    || !response.headers.has('cache-control')
+  ) {
+    policy = 'private, no-store';
+  }
+  if (!policy) return response;
   const headers = new Headers(response.headers);
-  headers.set('cache-control', 'private, no-store, no-transform');
+  headers.set('cache-control', policy);
   return new Response(response.body, {
     status: response.status,
     statusText: response.statusText,
@@ -374,7 +391,11 @@ function createApplication(options: NodeRuntimeOptions, clientDirectory: string)
         void response.body?.cancel().catch(() => undefined);
         return sanitizeResponseStream(jsonResponse(413, 'Payload too large'), requestSignal, clearDeadline);
       }
-      return sanitizeResponseStream(protectHtmlResponse(response), requestSignal, clearDeadline);
+      return sanitizeResponseStream(
+        protectPrivateResponse(response, inspected.pathname),
+        requestSignal,
+        clearDeadline,
+      );
     },
   };
 }

@@ -159,6 +159,40 @@ describe('Node Fetch runtime boundary', () => {
     expect(json.headers['cache-control']).toBe('public, max-age=60');
   });
 
+  it('marks route data, cookie-setting and policy-less responses private and uncached', async () => {
+    const worker: TestWorker = {
+      async fetch(request) {
+        const {pathname} = new URL(request.url);
+        if (pathname === '/cart.data') {
+          return new Response('[{"lines":[]}]', {headers: {'content-type': 'text/x-script'}});
+        }
+        if (pathname === '/cookie') {
+          return Response.json({ok: true}, {
+            headers: {'cache-control': 'public, max-age=60', 'set-cookie': 'session=opaque; HttpOnly'},
+          });
+        }
+        if (pathname === '/sitemap.xml') {
+          return new Response('<urlset/>', {
+            headers: {'content-type': 'application/xml', 'cache-control': 'public, max-age=3600'},
+          });
+        }
+        return Response.json({ok: true});
+      },
+    };
+    const {runtime, port} = await startRuntime(worker);
+    runtimes.push(runtime);
+
+    const data = await runRequest(port, {path: '/cart.data'});
+    expect(data.headers['cache-control']).toBe('private, no-store');
+    const cookie = await runRequest(port, {path: '/cookie'});
+    expect(cookie.headers['cache-control']).toBe('private, no-store');
+    expect(cookie.headers['set-cookie']).toEqual(['session=opaque; HttpOnly']);
+    const unspecified = await runRequest(port, {path: '/unspecified'});
+    expect(unspecified.headers['cache-control']).toBe('private, no-store');
+    const sitemap = await runRequest(port, {path: '/sitemap.xml'});
+    expect(sitemap.headers['cache-control']).toBe('public, max-age=3600');
+  });
+
   it.each([
     '/assets/%2e%2e/private.txt',
     '/assets/%2f..%2fprivate.txt',
