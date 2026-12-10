@@ -312,7 +312,9 @@ describe('Node Fetch runtime boundary', () => {
       expect(String(error)).not.toContain('private-cart');
       return undefined;
     });
-    expect(response?.status ?? 200).toBe(200);
+    // A truncated 200 stream and a generic 500 (when the adapter has not sent
+    // headers yet, as @hono/node-server 2.1.11 does) are both safe outcomes.
+    expect([200, 500]).toContain(response?.status ?? 200);
     expect(response?.body ?? 'connection closed after stream error').not.toContain('private GraphQL');
     expect(response?.body ?? '').not.toContain('test-secret');
     expect(JSON.stringify(errorSpy.mock.calls)).not.toContain('test-secret');
