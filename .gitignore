@@ -100,3 +100,7 @@ my-project-view/.doc-id
 
 # Local connector setup
 .mcp.json
+
+# Private study notes and local task tracker
+study/
+TASKS.md

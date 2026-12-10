@@ -1,6 +1,26 @@
 # Architecture
 
-Updated 2026-10-08. RegenAI combines a Shopify-backed storefront with a Python support assistant. Public ordering is closed. Components described as planned or locally tested have their own release gates.
+Updated 2026-12-11 (structure and status review). The phase 3 storefront fixes of the same date, which block Shopify relay paths and keep private responses out of caches, are local and not yet deployed. RegenAI combines a Shopify-backed storefront with a Python support assistant. Public ordering is closed. Components described as planned or locally tested have their own release gates. Runtime and test statements keep their original dates, the latest being 2026-10-15, and were not rerun for this update.
+
+## Stack and layout
+
+| Area | Choice |
+|---|---|
+| Runtime | Node 24 (pinned), npm 12; Python 3.12 or later |
+| Storefront | Hydrogen 2026.4, React 18, React Router 7, Vite 6, TypeScript, Tailwind 4, Three.js; Node server adapter |
+| Assistant | FastAPI, pydantic settings, httpx, SQLite in WAL mode with encrypted payloads |
+| Merchant app | React Router on Cloudflare Workers with D1 and six SQL migrations |
+| Functions | Rust against the Shopify 2026-01 schema |
+| Delivery | Docker Compose, Caddy, Cloudflare, versioned release trees with hash manifests, GitHub Actions |
+
+| Path | Holds |
+|---|---|
+| `packages/storefront` | Hydrogen application, static design harness, storefront tests |
+| `packages/app` | Merchant app, migrations, Function extensions, experimental rules |
+| `packages/ui` | Shared component package |
+| `services/assistant` | Assistant package, maintained content and prompts, client install kit, tests |
+| `deploy/` | Compose, Caddy and container definitions for storefront releases |
+| `docs/`, `docs/adr/` | Public documentation and decision records |
 
 ## Current application
 
@@ -51,6 +71,86 @@ Real actions require owner approval bound to the exact ticket version, reply, re
 Secrets enter through private runtime environments or encrypted connection records. Frontend and assistant each have a typed configuration boundary; maintained product content and prompts live in data/template files. Examples contain safe values only. Images, ports, database paths, timeouts, budgets, models and API versions are release configuration.
 
 Browser sessions use secure HttpOnly cookies, private responses bypass shared caches, and per-workspace records stay isolated. Assistant containers run as a non-root user with a read-only filesystem; only their durable data mount is writable. Merchant authorization must use the authenticated shop on every query, with webhook HMAC verification before payload processing. External URLs and OAuth grants require provider-specific validation.
+
+## Sources of truth
+
+| Data | Owner | Note |
+|---|---|---|
+| Products, variants, prices, inventory, orders, checkout, customer accounts | Shopify | The storefront keeps no durable copy; fixtures never replace live data in Shopify mode |
+| Cart | Shopify cart, referenced by an HttpOnly cookie | Cart writes through this storefront return 501. In the deployed release, Hydrogen's relay paths can still reach Shopify (fixed locally, not deployed). Whether Shopify itself accepts direct cart writes made with the public token is not verified. |
+| Design notes, FAQs, categories, copy, prompts, rulebook | Versioned data and template files | Kept outside business logic |
+| Conversations, tickets, policies, approvals, audit, jobs, spend reservations | Assistant SQLite | Payloads encrypted; identifiers and timestamps are plain metadata |
+| Shopify and Gmail grants | Encrypted connection records in the assistant database | Gmail consent is in Testing and needs renewal |
+| Merchant tokens, sessions, OAuth state, webhook deliveries, privacy requests | D1 | Verified on a local database only |
+| Function thresholds and tiers | Compiled Rust constants | Open gap: needs one maintained configuration owner |
+| Released artifacts | Local release package | Live must match by hash |
+
+## Critical flows
+
+Storefront read: browser → Cloudflare → Caddy → Hydrogen server rendering → Shopify Storefront API. HTML is private and uncached; hashed assets are immutable. There is no cached fallback during a Shopify outage.
+
+Support action with approval:
+
+```mermaid
+sequenceDiagram
+  participant U as Customer
+  participant A as Assistant API
+  participant W as Worker
+  participant M as Model provider
+  participant O as Owner
+  participant S as Shopify or Gmail
+  U->>A: Message
+  A->>W: Ticket and leased job
+  W->>M: Request within reserved budget
+  M-->>W: Recommendation
+  W-->>O: Preview: reply, recipient, amount, policy version
+  O->>A: Approval bound to that exact ticket version
+  A->>S: Execute once (disabled in the current release)
+  S-->>A: Receipt
+  A-->>U: Reply after the receipt is recorded
+  Note over A,S: Uncertain outcomes are held for reconciliation, never retried blindly
+```
+
+Merchant OAuth and webhooks exist locally: single-use state, expiring opaque sessions, shop-bound encrypted tokens, signature verification before parsing, idempotent delivery records and atomic uninstall revocation. None of this is released.
+
+## Objectives and failure domains
+
+| Objective | Target | Measured |
+|---|---|---|
+| Availability per journey, rolling 30 days | 99.9%, floor 99.0% | Not measured; no external monitoring yet |
+| Assistant data recovery point | 15 minutes or less | Not measured; no scheduled backup |
+| Assistant data recovery time | 1 hour or less | Host-local database drill only (2026-10-15), not full-service recovery |
+| Routing and service rollback | 30 minutes or less | No live rollback drill |
+| Capacity | Defined in the [workload contract](WORKLOAD-CONTRACT.md) | No capacity measurement |
+
+One host carries the storefront, the assistant and the assistant's database, so a host failure stops all three and no off-host backup exists yet. Other failure domains are Cloudflare, Shopify, the model provider and Gmail. The storefront and assistant run in separate containers behind path routing so that one can fail without the other; that isolation has no recorded failure test.
+
+## Data store status
+
+| Requirement | Merchant D1 | Assistant SQLite |
+|---|---|---|
+| Versioned migrations | Six migrations apply cleanly on a local database | No proven upgrade path from the deployed schema |
+| Constraints and concurrency | Atomic revocation, replay and cross-shop denial tested locally | Ledger, lease and overwrite regressions pass; lock and timeout limits unrecorded |
+| Environment isolation | Remote isolation unverified | One production file; local data is synthetic |
+| Backup and restore | Unverified | Host-local drill passed; scheduled, off-host and deletion-aware restore open |
+| Monitoring | Open | Open |
+
+## Assistant controls
+
+Implemented: AI label in the interface, internal handoff state, a switch that disables model use, session/daily/total budgets, configured provider, model and prices, allowlisted retrieval treated as untrusted content, approvals bound to exact action details. Open: a held-out evaluation set with pass thresholds, adversarial tests for prompt injection and poisoned sources, a written provider data-handling record, quality and cost monitoring beyond the spend ledger, and a tested human contact path beyond the internal handoff state.
+
+## Decision records
+
+Current decisions are recorded in [adr/](adr/):
+
+| Record | Decision |
+|---|---|
+| [ADR-022](adr/ADR-022-node-self-hosting-on-existing-host.md) | Hydrogen runs as a Node container on the existing host; replaces the Oxygen and Workers hosting choices in ADR-004 and ADR-011 |
+| [ADR-023](adr/ADR-023-python-assistant-with-sqlite.md) | The support assistant is a separate Python service with one SQLite database |
+| [ADR-024](adr/ADR-024-configured-model-provider.md) | Model access goes through one configured provider endpoint with service-side budgets |
+| [ADR-025](adr/ADR-025-merchant-app-workers-d1-database-state.md) | The merchant app stays on Workers and D1 with database-backed OAuth state; replaces parts of ADR-021 |
+
+Each record states its review triggers. They are proposals until the owner confirms them: move the assistant to a server database when a second instance, a second tenant or measured write contention appears; add an independent host before real customer data or after a host-level availability breach; add public edge caching only on measured origin load.
 
 ## Deployment and future growth
 

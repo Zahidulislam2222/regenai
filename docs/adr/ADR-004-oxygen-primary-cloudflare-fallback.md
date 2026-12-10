@@ -1,6 +1,6 @@
 # ADR-004 — Oxygen primary hosting + Cloudflare Pages fallback documented
 
-**Status:** Accepted  **Date:** 2026-04-20 (Day 3)  **Supersedes:** —
+**Status:** Superseded by [ADR-022](ADR-022-node-self-hosting-on-existing-host.md) for hosting (2026-12-11); kept as history  **Date:** 2026-04-20 (Day 3)  **Supersedes:** —
 
 ## Context
 

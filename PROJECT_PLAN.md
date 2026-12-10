@@ -1,10 +1,94 @@
 # RegenAI — master build and completion plan
 
+## Global-rule alignment audit — 2026-12-11
+
+Verdict: **not fully aligned.** The project follows the older process rules in practice (private records ignored by Git, release parity, cost gates, security hooks, defect log). It does not yet meet the rules added after its last work session: project context documents, study folder, assistant evaluation, database engineering evidence and a front-loaded owner-action list. This audit read records, manifests and source only; no test, build, scan, live check or deployment ran. All verification results below this section are dated 2026-10-15 or earlier and are historical until rerun.
+
+| Finding | Rule | Status | Plan task |
+|---|---|---|---|
+| Dependency patch, test-worker change and status updates from 2026-10-15 remain uncommitted, unreviewed and mixed on a documentation branch | 14, 15 | Open | G08 |
+| No root `CLAUDE.md`; `AGENTS.md` is untracked | 25 | Open | G01 |
+| The task ledger is stale and no tracker replaces it | 25 | Open | G02 |
+| Requirements are spread across this plan; the dossier's requirements section is not usable | 11, 25 | Open | G03 |
+| No `DESIGN.md` pointing at the storefront token files | 25 | Open | G04 |
+| No private `study/` folder | 21 | Open | G05 |
+| Machine-local memory setting resolves outside the project on Windows; memory index has unlinked lines | 16 | Open | G06 |
+| Architecture decision records describe superseded hosting and state choices | 23 | Open | G07 |
+| Assistant has no held-out evaluation set or adversarial tests | 24 | Open | G09 |
+| No written data-handling record for the assistant's model provider | 22, 24 | Open | G10 |
+| Assistant database lacks a proven schema-upgrade path, scheduled backup and off-host copy | 23 | Open | G11 |
+| No external monitoring, alert delivery or measured service indicators | 23 | Open | G12 (with P08/P09) |
+| Shared-hub membership and resource tags are unrecorded | 20 | Unverified | G13 |
+| Function thresholds are compiled into Rust; merchant and CI configuration audit open | 12 | Open | G14 |
+| Handover has not been tested by someone who did not write the code | 23 | Open | G15 |
+| The private dossier is too long to read at session start | 11, 25 | Owner decision | G16 |
+| The rule matrix in section 4 stopped at rule 17 | 3 | Fixed in this update | — |
+| Section 3 and the scope ledger described the pre-assistant target | 23 | Fixed in this update | — |
+| Owner-only actions were scattered across checkpoints | 26 | Fixed in this update | Section 12C |
+
+Tasks and the owner-action list are in [section 12C](#12c-rule-alignment-workstream-g--added-2026-12-11). The execution order is the ten-phase plan below. The current architecture of record is [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), derived from the private dossier.
+
+## Ten-phase serial delivery plan — active 2026-12-11
+
+Owner decision, 2026-12-11: the project is delivered in exactly ten phases, strictly in order. **This table is the execution order.** It replaces the 2026-10-03 frontend-first table, which stays below as history. The detailed task contracts in sections 7–12C are unchanged; each phase names the contracts it uses.
+
+**Current position: phases 1–3 are closed. Phase 4 is next and has not started; its owner actions (O3, O4, O8) are requested before it begins.**
+
+### Rules that keep the order serial
+
+1. One phase is active at a time. The next phase starts only after the current one passes its exit gate and the owner has seen its report.
+2. Before a phase starts, every owner-only action it needs is requested in one list and verified. Work begins only after that.
+3. Inside a phase, work does not stop for a surprise. The blocker is recorded, the other tasks of the same phase continue, and all open questions are asked together at the end of the phase.
+4. A phase closes only when every exit item is **Verified**, or the owner has explicitly **Deferred** it with the consequence written down. Nothing is waived silently.
+5. Every phase follows the same loop: acceptance written first, tests/types/lint/security/build, a real browser or API flow, a fresh-context review, then records updated.
+6. A phase grants no spending, deployment or publication by itself. Foreseeable cost approvals are part of that phase's upfront list.
+7. One exception: a security defect found in an already closed phase is fixed at once and recorded, without reopening the order.
+
+### The ten phases
+
+| # | Phase | What it delivers | Uses | Owner actions before start | Exit gate | Status |
+|---|---|---|---|---|---|---|
+| 1 | Shopping journey | Browse, search, categories, compare, product pages, cart screen | Former F1 | — | Built desktop and mobile journey passes | **Closed** by owner decision 2026-12-11. Carried forward: independent storefront review → phase 3 |
+| 2 | Frontend completeness | Help, contact, policies, responsive layout, motion, SEO, live review release | Former F2 | — | Source-pinned frontend live with route, link, SEO and automated accessibility checks | **Closed** by owner decision 2026-12-11. Carried forward: manual screen-reader pass → phase 8 |
+| 3 | Clean base and project records | Finish and review the interrupted dependency patch; split and commit the waiting changes; rule files, tracker, requirements, design pointer, study folder, memory fix, current decision records | G01–G08, G16, carried F1 review | Permission to commit locally on separate branches; which environments run the agent (Windows, WSL or both); O11 | Clean working tree of reviewed commits; measured audit result recorded; all six document roles present; decision records match the running system; reviewer verdict recorded | **Closed 2026-12-11.** Four reviewed local commits; audit measured; review approved with non-blocking findings. Added during the phase: storefront relay and cache fixes, React Router and Hono patches, pre-commit hook repair. Open owner items: confirm requirements and review triggers; approve deploying the storefront fixes |
+| 4 | Buyer platform | Development-store test checkout and customer account | Former B1; B08, B09 | O3, O4, O8 | One test order with Admin readback; login, order view and logout on staging; two browsers keep separate carts; public ordering still closed unless the owner opens it | Not started (earlier partial evidence is historical) |
+| 5 | Support assistant completion | Gmail reconnected; refund and reply proven on the phase 4 test order; evaluation set; provider data record; human contact path | G09, G10; assistant acceptance contract | O1; cost approval only if a paid evaluation run is wanted | Refund receipt and reply reconciled on owned test resources; offline evaluation suite passes its written thresholds; provider record dated with sources | Not started |
+| 6 | Merchant platform | Remote isolated database, install and OAuth, real webhook delivery, Function activation where eligible | Former B2; C01–C10; G14 | O2, O10 | Six migrations applied on an isolated remote database; cross-shop denial proven remotely; signed delivery received; each Function activated or owner-deferred | Not started (local work exists) |
+| 7 | Selected commercial features and recommendations | Only the D and E rows the owner selects | D01–D06, E01–E06 | O13 | Every D and E row is Verified or owner-Deferred by name | Not started |
+| 8 | Security, privacy and accessibility | Remaining advisories, threat model, privacy and consent, product and legal applicability, accessibility, SEO and performance budgets, shared-hub inventory | P01–P07, B03, G13 | O6, O12 | No unreviewed critical or high finding; applicability register resolved or launch-blocking; manual screen-reader journey recorded | Not started |
+| 9 | Operations, recovery and scale proof | Monitoring and alerts, assistant database engineering, off-host backup, live rollback drill, bounded local load tests, scale boundaries | P08, P09, G11, G12, F07, S01–S06 | O9 | Injected failure raises a received alert; timed off-host restore; live rollback drill; reproducible local load report; 30-day measurement window started | Not started |
+| 10 | Release and handoff | Reviewed integrated release, parity and rollback, evidence index, handover test, final scope ledger | Former R2; F04–F08, P10, G15 | O7; explicit request if the client document should be refreshed | Authorized release with local/live parity; all criteria counted N/N; reviewer verdict; a fresh reader completes setup from the documents | Not started |
+
+Notes on honest closure:
+
+- Phases 1 and 2 were closed by the owner's decision, not by their full original exit gates. The two leftover checks are scheduled above and are not waived.
+- The 30-day availability window started in phase 9 cannot finish inside that phase. Phase 9 closes when measurement is proven and running; the result is reported when the window completes and is never claimed early.
+- Paid capacity tiers (10k, 100k, 1M+ sessions) and S07 are outside the ten phases. They need separate funding and approval.
+- Historical backlog ideas in the scope ledger (mobile, community, biomarkers and similar) are outside the ten phases unless the owner adds them.
+
+## Active completion checkpoint — 2026-10-15
+
+Overall status: **UNFINISHED — verification and remaining integration work resumed.** Current evidence is recorded at the top of [build status](docs/BUILD-STATUS.md); the dated historical contracts below remain intact. Private periodic before/after recovery checkpoints are maintained in the project, and project-local `AGENTS.md` directs the next agent to them after an interruption.
+
+| Gate | Current result | Required next step |
+|---|---|---|
+| Existing storefront/assistant | Fresh automated, public desktop/mobile, build/security and frozen release parity checks pass; ordinary root test command repaired locally | Independent review and remaining journey acceptance; retain scoped evidence |
+| Gmail support | Current refresh rejected | Owner re-consent through the existing client; durable grant strategy before unattended operation |
+| Buyer platform | Historical staging OAuth/checkout form only | Current test-gateway verification, owner-email OTP login/logout, test order and Admin readback |
+| Refund/reply | Writes disabled; Shopify read succeeds | Bound an owned test order and designated owner recipient; verify reconciliation and delivery |
+| Merchant platform | Local repairs tested; native D1 access still returns 401 | D1-capable authorization, isolation/migrations, install, signed delivery and eligible Function activation |
+| Recovery | New host-local live-data snapshot/restore and four regressions pass | Independent script review, off-host encrypted recovery and full-service rollback/restore drill |
+| Operations and future targets | Monitoring, sustained SLI/scale and broader manual accessibility remain unproven | Implement/measure each criterion; no invented uptime or capacity claim |
+
+The owner delegated sensible choices for existing owned test resources and designated their own email for buyer/test reply. No new spending or real-sale activation follows from that instruction. Google Doc and `my-project-view/` remain locked for this task.
+
 Updated: 2026-10-08. Current publication scope: live Hydrogen and Python assistant, comprehensive public documentation, safe GitHub publication and release parity. The assistant and Shopify/Gmail read connections are deployed; refund/email execution and full commerce remain separate incomplete gates. See [ROADMAP](docs/ROADMAP.md), [ASSISTANT](docs/ASSISTANT.md) and [RELEASE](docs/RELEASE.md). The following detailed commerce contracts retain historical phase evidence. Status: **ACTIVE — F2 review release live; B1/B2 development environment work in progress.** The selected bone/blue Shopify-backed Hydrogen design is live on main and staging with six products, three design categories, search, product detail, help/contact/policies and a gated cart. Source commit `21e2f0e` was released with matching tested image and local/live file hashes; both public homepages still show moving Pulse One 3D in fresh normal-motion browsers. Cart POST returns HTTP 501 on both hosts and real sales remain closed. Staging alone now exposes the Shopify Account login entry; main Account remains closed. A hosted development-store checkout form and test gateway were verified, but no test order was submitted. The legacy merchant Worker's known public routes were disabled and independently read back; the modern development environment app remains an inactive draft. Manual screen-reader shopping, full buyer login/order, merchant activation, production controls, independent release review and live rollback remain due. See [build status](docs/BUILD-STATUS.md). No full-commerce readiness, traffic capacity, uptime or legal certification is claimed.
 
-## Frontend-first delivery phases — active 2026-10-03
+## Frontend-first delivery phases — historical, superseded 2026-12-11
 
-This table is the execution order. Each phase batches several related areas and closes a visitor or operator journey; historical A–F and P/S contracts below remain detailed references. F1 and F2 finish the customer-facing frontend before B1/B2 merchant and buyer-platform work. The public goal is a convincing, truthful project storefront: six disclosed products and restricted checkout behavior, never unverified stock, medical performance, fulfillment or live payment. A development-store test checkout is a B1 integration gate even though its visual entry point is prepared in F1. Paid capacity tests remain separately gated.
+Superseded as the execution order by the ten-phase plan above; kept as dated evidence. Mapping: F1 → phase 1, F2 → phase 2, B1 → phase 4, B2 → phase 6, R1 → phases 8 and 9, R2 → phase 10.
+
+This table was the execution order from 2026-10-03. Each phase batches several related areas and closes a visitor or operator journey; historical A–F and P/S contracts below remain detailed references. F1 and F2 finish the customer-facing frontend before B1/B2 merchant and buyer-platform work. The public goal is a convincing, truthful project storefront: six disclosed products and restricted checkout behavior, never unverified stock, medical performance, fulfillment or live payment. A development-store test checkout is a B1 integration gate even though its visual entry point is prepared in F1. Paid capacity tests remain separately gated.
 
 | Phase | Work batched in the phase | Exit gate | Done now | Due |
 |---|---|---|---|---|
@@ -62,21 +146,30 @@ Historical ADR-011 includes an incorrect broad implication that Oxygen always re
 
 ## 3. Target architecture and hosting decision
 
-**Intended storefront target:** existing Contabo VPS, Docker Compose, Node runtime adapted for installed Hydrogen, Caddy reverse proxy and Cloudflare DNS/proxy. Exact hostname/port are configuration, assigned only after inventory. The proposed project subdomain is recorded privately. No second domain purchase is planned.
+Status, 2026-12-11: the storefront target below is implemented and has run on the existing VPS since the 2026-10-03 cutover. The Python support assistant was added on 2026-10-08 on the same host. The merchant app and Functions remain unreleased. The detailed architecture of record, with data ownership, critical flows, objectives and open gaps, is [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md); this section keeps the hosting decision and responsibilities.
+
+**Storefront target (implemented):** existing Contabo VPS, Docker Compose, Node runtime adapted for installed Hydrogen, Caddy reverse proxy and Cloudflare DNS/proxy. Exact hostname/port are configuration, assigned only after inventory. No second domain purchase is planned.
 
 ```mermaid
 flowchart LR
-  Browser[Customer browser] --> CF[Cloudflare DNS and proxy]
+  Browser[Customer or owner browser] --> CF[Cloudflare DNS and proxy]
   CF --> Caddy[Existing VPS Caddy]
   Caddy --> H[Hydrogen SSR container]
+  Caddy --> AS[Python support assistant container]
   H --> S[Shopify Storefront API]
-  H --> A[Shopify Customer Account API]
-  Browser --> Checkout[Shopify hosted checkout]
-  Checkout --> Functions[Shopify Functions]
-  Merchant[Authenticated merchant] --> App[Merchant app: existing Workers target]
-  App --> DB[Isolated app persistence]
+  H -. staging only .-> A[Shopify Customer Account API]
+  AS --> ADB[(Assistant SQLite: encrypted payloads, jobs, ledger)]
+  AS --> Orders[Shopify Admin API: support app]
+  AS --> Inbox[Gmail label-scoped reads]
+  AS --> Model[Configured model provider]
+  Browser -. closed publicly .-> Checkout[Shopify hosted checkout]
+  Checkout -. inactive draft .-> Functions[Shopify Functions]
+  Merchant[Authenticated merchant] -. unreleased .-> App[Merchant app: Workers target]
+  App --> DB[Isolated app persistence: D1]
   App --> Admin[Shopify Admin API]
 ```
+
+Solid lines are deployed paths; dotted lines are built or planned paths that are closed, inactive or unreleased.
 
 Responsibilities:
 
@@ -87,6 +180,7 @@ Responsibilities:
 - **Merchant app:** recommended initial target remains existing Workers/D1 architecture to avoid an unrequested database migration. First fix isolation/auth. If the owner wants the app on VPS too, supervisor writes a persistence migration decision and restore/parity proof before changing adapters. Do not treat D1 as a local Node database.
 - **Functions:** built locally and released through Shopify app tooling; never installed as a substitute checkout on the VPS.
 - **Recommendations:** deterministic baseline first; evaluated optional AI behind server settings. No public model credential.
+- **Support assistant:** isolated Python service on the same host, reached on a same-origin path. It owns its own encrypted SQLite records, durable jobs and spend ledger; it never writes commerce state except through approved, bound Shopify actions, which stay disabled until verified. It shares the host's failure domain with the storefront.
 
 Self-hosting is supported, but the official guide carries a post-2025-05 compatibility warning. For installed Hydrogen 2026.4, supervisor must inspect installed exports/types and React Router templates. A local production-mode container spike proves request/context/session/cache/streaming behavior before the VPS decision becomes an implemented architecture. Do not remove Oxygen/Workers packages blindly or upgrade to a preview architecture merely because documentation is newer. [R1–R3]
 
@@ -115,6 +209,15 @@ The actual owner global rules are authoritative. This matrix maps them to projec
 | 15 Gates/review | Spec before code; one bounded feature; tests/type/lint/security/build, real-flow verification and independent fresh-context review; escaped bugs enter DEFECT-LOG.md |
 | 16 Memory | All project memory in ignored root memory/; MEMORY.md index only; no external project-note store |
 | 17 Rule sync | No global rules change requested here. If later requested, minimally synchronize all five existing instruction files and verify all five |
+| 18 Browser connection | Use the verified browser connection for signed-in checks; test it before claiming access; close only task-created tabs. Browser access authorizes no submission, message or spending |
+| 19 Other projects | This plan covers RegenAI only. Read another project's recorded location and instructions before touching it; no career or compensation content belongs here |
+| 20 Shared hubs and naming | Resources use the `regenai-<purpose>` prefix. Record hub membership and tags for any shared cloud project the assistant or tooling uses (G13). No rename, migration or new account without approval |
+| 21 Study folder | Private ignored `study/` with only `README.md` at first; add material on request (G05) |
+| 22 Cost, security, law | Prefer verified free allowances; read the shared infrastructure record before using the server; workstream P owns applicability. The assistant's provider data-handling record is required before real customer data (G10) |
+| 23 Architecture and operations | Architecture of record in the dossier and `docs/ARCHITECTURE.md`: data ownership, flows, objectives, failure domains. Database gates for the assistant and merchant stores (G11), monitoring (G12), current decision records (G07), handover test (G15) |
+| 24 AI assistant | The support assistant is in scope by default. Evaluation set with pass thresholds and adversarial cases (G09), provider data handling (G10), disable switch, budgets, human contact path and honest capability limits. No paid evaluation run without cost approval |
+| 25 Context documents | Six roles: requirements and architecture in the dossier, `DESIGN.md` plus token files, ignored `memory/`, root `CLAUDE.md` and `AGENTS.md`, and one tracker (G01–G04). Read them before work; never substitute stack or style silently |
+| 26 Owner actions first | Collect every owner-only step before a phase starts and ask once. The current list is in section 12C; verify each item before implementation begins |
 
 Public plan contains no secrets, infrastructure IPs, account identifiers or key locations. Source-scoped private records own those values. A known earlier shared-credential exposure remains a private follow-up: supervisor must assess/rotate with the owner before relying on that credential for release; never copy it into logs or Luna prompts.
 
@@ -363,20 +466,73 @@ Local bounded tests against isolated candidates and controlled upstreams are the
 Mostly-free baseline: use existing infrastructure and locally runnable/open-source test, security and telemetry components where appropriate; verify licenses and free-tier limits when selecting versions. Keep provider adapters/config explicit. Paid growth options include additional independent compute, balancing/failover, managed durable storage/cache/queues, independent monitoring/log retention, offsite backup storage, egress, distributed test generators and specialist reviews. Exact quotes and spend caps belong to S06 at procurement time; no purchase is authorized now.
 
 
+## 12C. Rule-alignment workstream G — added 2026-12-11
+
+Purpose: close the gaps found by the 2026-12-11 audit without changing product scope. Each task needs written acceptance before work, evidence after it and, for code, a fresh-context review. No task here authorizes spending, deployment, publication or edits to the locked document folder.
+
+### Owner actions to finish in one sitting (rule 26)
+
+Nothing in this table has been requested or verified yet. Items the owner cannot finish are recorded Blocked and the listed phase routes around them.
+
+| # | Owner action | Unblocks | How it will be verified | If not done |
+|---|---|---|---|---|
+| O1 | Re-consent the Gmail connection through the existing client; decide whether to move Google consent out of Testing (any verification cost is unknown and needs a cost check first) | Inbox reads, reply test | Token refresh and one label read | Inbox features stay off; assistant runs on chat only |
+| O2 | Create a Cloudflare API token that can read and edit D1, and can read billing | B2 remote isolation and migrations | Native D1 list returns the databases | B2 stays local-only |
+| O3 | Receive and enter the one-time code for a buyer login on staging | B1 account flow | Login, order history view and logout on staging | Account stays closed on main |
+| O4 | Approve creating one development-store test order through the test gateway (no charge) | B1 checkout, later refund test | Order appears in Shopify Admin readback | Checkout and refund remain unverified |
+| O5 | Approve a fresh-context review of the uncommitted 2026-10-15 changes | G08, any later release | Reviewer verdict recorded against criteria | No release may include those changes |
+| O6 | Decide on the two open CodeQL alerts: fix, justify or keep open | Security gate | Alert state in GitHub | Security gate stays open |
+| O7 | Decide how the open pull request gets its required approving review | Merge to main | Branch protection readback | Work stays on branches |
+| O8 | Attach the signed-in browser profile when asked | Signed-in Shopify and Google checks | Tab list and one page read | Signed-in checks wait; headless public checks continue |
+| O9 | Choose an off-host backup location and an external uptime monitor within free allowances (confirm no payment details are required) | G11, G12 | A restored copy from off-host; a test alert received | Recovery and availability stay unproven |
+| O10 | Decide: defer B2B line updates (needs Shopify Plus) and discount stacking (needs a different API design) | Scope ledger | Recorded owner decision | Rows stay "pending decision" |
+| O11 | Decide whether historical dossier entries may move to a linked private archive | G16 | Recorded owner decision | Dossier stays long |
+| O12 | Complete a manual screen-reader pass of the shopping journey, or approve a named alternative | P05 | Dated notes of the pass | Accessibility claim stays "automated checks only" |
+| O13 | Select which commercial and recommendation rows (D01–D06, E01–E06) are built and which are deferred | Phase 7 | Recorded owner selection | Phase 7 cannot start |
+
+Each action is requested at the start of the phase that needs it, as listed in the ten-phase table: phase 3 needs O11; phase 4 needs O3, O4, O8; phase 5 needs O1; phase 6 needs O2, O10; phase 7 needs O13; phase 8 needs O6, O12; phase 9 needs O9; phase 10 needs O7. O5 is covered by the review step inside phase 3.
+
+### Tasks
+
+| ID / depends on | Work | Acceptance |
+|---|---|---|
+| G01 | Add a tracked root `CLAUDE.md` consistent with `AGENTS.md`; track `AGENTS.md`; both name commands, protected areas, local gates and the active checkpoint, and reference global rules by number | Both files tracked, consistent and free of secrets; a fresh session finds the checkpoint from either file |
+| G02 | Create one tracker: an ignored root `TASKS.md`, verified ignored before first write, reconciled from the phase table, this section and the old 61-task ledger; mark the old ledger superseded | Every open task has status, owner and acceptance; no task is "done" without evidence; old ledger points to the tracker |
+| G03 | Write the requirements statement in the private dossier: users, journeys, features, non-goals, constraints, acceptance; this plan links to it instead of repeating it | A reader can state scope and non-goals from that section alone; owner agrees it |
+| G04 | Add tracked `DESIGN.md` that explains usage and points to the existing token and theme files without copying values | No colour, type or spacing value appears in two places; new UI work cites it |
+| G05 | Create ignored `study/` with only `README.md` | Folder ignored by Git; README explains orientation, sources and where requested material goes |
+| G06 | Make the memory setting resolve to the project folder on both Windows and WSL, or record the supported alternative; remove the stray empty directory only after confirming it is empty; give every index line a link | A memory write from each environment lands in the project folder; index has one linked line per file |
+| G07 | Write superseding decision records: Node self-hosting on the VPS, Python assistant with SQLite, model-provider choice, merchant app target; mark the Oxygen, Workers-activation and KV-state records superseded | Each current choice has one record with alternatives, consequences and a review trigger; no record contradicts the running system |
+| G08 / O5 | Finish the interrupted dependency patch: clean install, installed-version check, audit rerun, full test/type/lint/build/security gates; split dependency, test-configuration and documentation changes into separate commits on suitable branches; fresh-context review | Audit result recorded as measured; all gates pass or failures are listed; reviewer verdict recorded; nothing deployed without a new drift check |
+| G09 / cost approval for any paid run | Assistant evaluation set: held-out support tasks with pass thresholds for answer and source correctness, correct refusals, escalation, action preview and cost; adversarial cases for prompt injection, poisoned retrieved pages, cross-session leakage and oversized input. Run offline with a stubbed provider first | Thresholds written before the run; offline suite in CI; paid run only after a cost estimate and approval; results recorded with model and prompt versions |
+| G10 | Provider data-handling record for the assistant: data categories sent, retention, training use, regions, subprocessors, agreements; AI transparency obligations assessed with workstream P | Record dated with official sources; gaps listed as launch blockers for real customer data |
+| G11 / O9 | Assistant database engineering: schema version marker and tested upgrade from the deployed schema; scheduled consistent backup; encrypted off-host copy; timed restore that re-applies deletions; lock, timeout and storage-full tests on local data | Upgrade and restore proven on a copy; measured recovery point and time recorded against the targets; no production data in lower environments |
+| G12 / O9, P08 | External journey probes, alert delivery and service-indicator measurement for storefront and assistant | An injected failure raises a received alert; the 30-day window starts and is reported as "in progress", never as achieved |
+| G13 | Inventory the shared cloud project and any tagged resources the project uses; record names, hub membership and tags | Read-only inventory saved; naming and tag gaps listed; no rename or creation |
+| G14 / C08 | One maintained configuration owner for Function thresholds and tiers; finish the merchant and CI configuration audit | Changing a threshold needs a data edit only; regression check fails on a reintroduced literal |
+| G15 / G01–G04 | Handover test: a fresh-context reviewer sets up the project from the documents and explains the support-approval flow | Setup steps that fail or are missing are recorded and fixed |
+| G16 / O11 | Shorten what must be read at session start: current summaries at the top of each dossier section; historical entries moved to a linked private archive only if the owner agrees | Session-start reading fits one sitting; no incident or history is deleted |
+
+### Execution order
+
+The G tasks run inside the [ten-phase plan](#ten-phase-serial-delivery-plan--active-2026-12-11): G01–G08 and G16 in phase 3, G09–G10 in phase 5, G14 in phase 6, G13 in phase 8, G11–G12 in phase 9 and G15 in phase 10. Within phase 3 the order is G08 first, so no unreviewed change stays in the working tree, then G01–G07.
+
 ## 13. Completion scope ledger
 
 | Scope | Delivery condition | Current status |
 |---|---|---|
 | Visual storefront | Phase A evidence + accepted refinements | Review delivered; visual acceptance pending |
-| Shopify SSR/catalog/cart/accounts | B11 real-flow evidence | Not started for new design |
-| Merchant auth/review/content/webhooks | C10 evidence | Existing scaffold; release blockers identified |
-| Four Functions | C08/C09 schema/runner/activation evidence per target | Source exists; current activation unverified |
+| Shopify SSR/catalog/cart/accounts | B11 real-flow evidence | Catalog and SSR live read-only on main and staging (release evidence 2026-10-04); public cart closed; test order and buyer login/logout open (B1) |
+| Merchant auth/review/content/webhooks | C10 evidence | Local auth repair, uninstall and privacy webhooks tested; remote database, install and subscriptions blocked on access (B2) |
+| Four Functions | C08/C09 schema/runner/activation evidence per target | Three in an inactive draft version, one experimental; activation unverified |
+| Support assistant | Rule 24 gates (G09–G12) plus verified refund and reply on owned test resources | Deployed; Shopify reads verified, Gmail refresh rejected 2026-10-15; live actions disabled; evaluations, provider record and monitoring open |
+| Global-rule alignment | G01–G16 | Audited 2026-12-11. G01–G08 and G16 closed with phase 3; G09–G15 open in phases 5, 6, 8, 9 and 10 |
 | B2B/Markets/subscriptions/extensions/utilities/affiliate | Each D row verified or explicit owner deferral | Capability/selection pending |
 | Recommendation/data layer | E baseline + approved evaluated extensions | Baseline application exists; connected AI/data unverified |
 | Production controls | Applicable P01–P10, engineering/legal-review evidence and known limitations | Planned; no blanket compliance claim |
 | Scale architecture | S01–S06 implemented/local proof; S07 separately authorized capacity testing | 10k–1M+ targets unverified |
 | Availability | P09/SLO monitoring, then actual rolling 30-day observation | 99.9% target / 99.0% floor; no achieved uptime claim |
-| VPS/domain deployment | F08, authorized release and parity/restore | Static standalone frontend deployed with 29/29 file parity; integrated Hydrogen commerce release pending |
+| VPS/domain deployment | F08, authorized release and parity/restore | Hydrogen storefront and assistant deployed with release parity recorded 2026-10-15; live rollback drill, off-host recovery and monitoring open |
 | Mobile/sleep/community/BLE/biomarkers/supplements/white-label/telehealth | Separate future product spec, data/clinical/provider/cost review | Historical expansion backlog; outside this release unless owner explicitly adds it |
 
 Historical expansion ideas stay recorded, not silently “implemented” through placeholders. No real patient information is authorized. Any scope change updates this ledger and the dossier before public claims.

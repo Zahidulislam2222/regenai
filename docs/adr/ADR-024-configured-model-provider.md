@@ -1,0 +1,31 @@
+# ADR-024 — Model access through one configured provider endpoint
+
+**Status:** Accepted (written 2026-12-11 to record a decision implemented 2026-10-08)
+**Supersedes:** —
+
+## Context
+
+The assistant needs a language model for recommendations, multilingual replies and image understanding. The owner already had a model-gateway account with a spending cap, and asked that paid use be kept to essential checks. Models, prices and providers change often, so none of them may be fixed in code.
+
+## Decision
+
+The assistant calls one OpenAI-compatible endpoint. The endpoint URL, model name, input and output prices, token limits, timeouts and budgets are settings loaded through `regenai_assistant/config.py`; prompts and the rulebook are maintained content files. The deployed configuration points at the owner's existing gateway account. The assistant keeps its own session, daily and total budgets and never changes the account's cap. A single setting disables model use. Chat requests then fail with an HTTP 503 carrying a maintained offline message, background jobs are marked for connection or input review, and the rest of the application keeps working without calling the model. The key is server-side only.
+
+## Alternatives considered
+
+Not recorded at the time of the decision. The choice followed the existing capped account. A direct provider account or a self-hosted model would each need a new cost, data-handling and quality assessment before adoption.
+
+## Consequences
+
+- Switching model or provider is a configuration change plus a rerun of the evaluations, not a code change.
+- Requests pass through a gateway and then a model vendor, so two parties' data terms apply. A written data-handling record (categories sent, retention, training use, regions, subprocessors) is required before real customer data and does not exist yet.
+- Quality is unmeasured beyond two authorized checks. A held-out evaluation set with pass thresholds and adversarial cases is open work.
+- A model recommendation never grants permission to refund or send; owner approval does.
+
+## Evidence
+
+Two authorized model calls on 2026-10-08 cost $0.010510 in total, matching the service ledger and the provider's usage figure. Configuration regressions check that provider and model literals stay out of business modules.
+
+## Review triggers
+
+Revisit on a price or terms change, a failed evaluation threshold, a data-handling requirement the gateway cannot meet, or a move to real customer data.

@@ -1,6 +1,27 @@
 # Roadmap
 
-Updated 2026-10-08. Phases are dependency ordered; dates and capacity are not promised. [Build status](BUILD-STATUS.md) owns dated evidence and the [master plan](../PROJECT_PLAN.md) retains task contracts.
+Updated 2026-12-11 (phase order only; the evidence below is dated 2026-10-15 or earlier). Phases are dependency ordered; dates and capacity are not promised. [Build status](BUILD-STATUS.md) owns dated evidence and the [master plan](../PROJECT_PLAN.md) retains task contracts.
+
+## Ten-phase order
+
+Delivery follows ten phases strictly in order; one phase closes before the next starts. Exit gates and rules are in the [master plan](../PROJECT_PLAN.md#ten-phase-serial-delivery-plan--active-2026-12-11).
+
+| # | Phase | Status |
+|---|---|---|
+| 1 | Shopping journey | Closed |
+| 2 | Frontend completeness | Closed |
+| 3 | Clean base and project records | Closed 2026-12-11 |
+| 4 | Buyer platform: test checkout and customer account | Next |
+| 5 | Support assistant completion: refund, reply, evaluations | Not started |
+| 6 | Merchant platform: remote database, install, webhooks, Functions | Not started |
+| 7 | Selected commercial features and recommendations | Not started |
+| 8 | Security, privacy and accessibility | Not started |
+| 9 | Operations, recovery and scale proof | Not started |
+| 10 | Release and handoff | Not started |
+
+Two checks from phases 1 and 2 are carried forward, not waived: the independent storefront review (phase 3) and the manual screen-reader pass (phase 8).
+
+The completion audit confirms the project remains unfinished. Current Shopify reads and public desktop/mobile checks pass; Gmail refresh now rejects, and native merchant D1 access still returns 401. An isolated host-local database restore, decryption and ledger drill now passes. The ordinary root test command was repaired with bounded test workers and passes all 184 JavaScript tests. Independent review, off-host recovery and the complete buyer, refund, reply and merchant workflows remain due. Private before/after checkpoints and project-local agent instructions support interruption recovery.
 
 ## Current delivery
 

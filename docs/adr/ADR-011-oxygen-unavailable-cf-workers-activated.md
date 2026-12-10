@@ -3,7 +3,7 @@
 > Planning update (2026-09-21): historical decision preserved. Current hosting, eligibility, runtime, cost and security assumptions must be checked against [PROJECT_PLAN.md](../../PROJECT_PLAN.md). Its audited findings supersede conflicting blanket claims here; no infrastructure migration has been performed.
 
 
-**Status:** Accepted
+**Status:** Superseded by [ADR-022](ADR-022-node-self-hosting-on-existing-host.md) for storefront hosting (2026-12-11); the Oxygen denial evidence is kept as history
 **Date:** 2026-04-20 (Day 10 remediation)
 **Amends:** ADR-004 (Oxygen primary + Cloudflare Pages fallback documented)
 **Supersedes:** The "Primary: Oxygen" clause of ADR-004
@@ -32,7 +32,7 @@ The Plus-preview flag on a dev store grants B2B, Markets, Functions, Checkout Ex
 
 **Activate the fallback that ADR-004 pre-authorised.** Specifically:
 
-1. **Hosting platform** — Cloudflare Workers. Wrangler authenticated via OAuth at Day 0 with `workers (write)` scope; account id `f523a94f3089b05b1943314df3fd2624`. Free tier — 100k requests/day, 10 ms CPU time/req — comfortably sufficient for Phase 1 project traffic.
+1. **Hosting platform** — Cloudflare Workers. Wrangler authenticated via OAuth at Day 0 with `workers (write)` scope; account id recorded privately (removed from this public record on 2026-12-11). Free tier — 100k requests/day, 10 ms CPU time/req — comfortably sufficient for Phase 1 project traffic.
 2. **Storefront API tokens** — install the Shopify **Headless** sales channel (not Hydrogen) on `regenai.myshopify.com`. Creates a storefront resource that mints the public + private Storefront API tokens Hydrogen needs. Free. Same tokens work from any hosting target.
 3. **Build pipeline** — unchanged. `shopify hydrogen build` produces a Worker-compatible bundle (`dist/server/index.js` + `dist/client/` assets). `wrangler deploy` ships that bundle to CF Workers. No code changes to the Hydrogen app.
 4. **Deploy workflows** — `deploy-preview.yml`, `deploy-staging.yml`, `deploy-production.yml` target Workers via `cloudflare/wrangler-action@v3` instead of Oxygen's `shopify/hydrogen-deploy` action.

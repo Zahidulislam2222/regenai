@@ -1,5 +1,68 @@
 # Build status
 
+## Phase 3 — clean base and project records — closed 2026-12-11
+
+**Local changes only. Nothing was deployed; the live site still runs the 2026-10-08 release.**
+
+An independent review of the storefront shopping journey returned *changes required*. Its blocking finding was confirmed in source. Hydrogen's request handler relays `/api/<version>/graphql.json` and `/api/mcp` to Shopify before any application route runs, so the closed-cart guard could be bypassed through an unauthenticated relay. Whether Shopify would accept a relayed cart mutation was not tested, because that would be an external write. Local fixes:
+
+- A named guard returns an uncached 404 for both relay paths, unconditionally. Turning on Shopify analytics later would need that path, so reopening it requires a recorded decision (ADR-022). A tracked test of the server entry fails if the guard call is removed.
+- Route data, cookie-setting and policy-less responses are now private and uncached.
+- The per-404 Shopify redirect lookup, which made one upstream query per unknown path, was removed.
+- Shopify tracking-cookie collection follows the analytics setting.
+
+On the built server, a loopback HTTP check that blocks outbound requests passed 9/9 with zero outbound attempts. Lower-priority findings (cart race, cart recovery, fixture default, browser coverage, small issues) are scheduled for phases 4 and 8.
+
+Dependencies:
+
+- The October patch is installed and verified: sharp 0.35.5, source-map-js 1.2.2, shell-quote 1.11.0.
+- A fresh audit found new advisories published since October. React Router 7.18.4 had two high advisories (a denial of service and a prototype pollution) and was raised to 7.18.7; Hono and its Node server received patch updates.
+- Production-classified advisories went from 11 (9 high) to 6 high. All six are build tooling reached through Hydrogen's dependency on the React Router development package.
+- The full tree reports 87 (2 critical, both development-only). These remaining advisories are phase 8 work.
+
+The Hono server update changed one behaviour: a page stream that fails before headers are sent now returns a generic 500 instead of a truncated 200. The test was updated to accept either while still requiring that no secret reaches the response or logs.
+
+Gates on the patched tree:
+
+| Check | Result |
+|---|---|
+| Workspace type check | Pass |
+| Lint | 0 errors, 4 existing warnings |
+| Builds (Hydrogen, merchant, UI, static frontend) | Pass |
+| Assistant Python | 86 tests pass; Ruff, mypy and Bandit clean |
+| Full JavaScript suite | Pass: merchant 28, storefront 165 plus one existing Windows skip, UI 4, ancillary 9 |
+| GraphQL codegen | Pass; generated types unchanged |
+
+Project records added:
+
+- Rule files `CLAUDE.md` and `AGENTS.md`.
+- `DESIGN.md`.
+- Decision records ADR-022 to ADR-025, with three older records marked superseded.
+- A ten-phase plan.
+- A private tracker, a requirements statement and a study folder.
+
+A fresh-context review of the whole phase 3 change first returned *changes required*. The main points: the guard's wiring had no tracked test, enabling analytics would have reopened the relay, and several document statements were inaccurate, including a Cloudflare account identifier in an older decision record. All of these were fixed, and the recheck returned *approve with non-blocking findings*. The remaining note is scheduled for phase 8. The removed identifier is still in Git history.
+
+The local pre-commit security hook was found to exit successfully without scanning when commits are made from Git Bash on Windows. It was repaired and shown to block a planted token. The one commit made before the repair was scanned afterwards with no findings.
+
+The work is in four local commits on stacked branches (`fix/dependency-advisories`, `chore/storefront-test-workers`, `fix/storefront-proxy-relay`, `docs/phase-3-project-records`). Nothing was pushed or deployed. **Phase 3 is closed.** The owner still has to confirm the requirements statement and the proposed review triggers, and to approve deploying the storefront fixes.
+
+## Current completion audit — 2026-10-15
+
+**The full project is unfinished.** The deployed storefront and assistant have fresh bounded verification; buyer checkout/account, real refund/reply, remote merchant activation and operational acceptance remain open.
+
+Fresh checks passed: 86 Python tests and all 184 JavaScript tests, with one existing Windows skip, plus six publication-workflow checks. The root test command initially failed on eight worker startup timeouts. A two-worker bound in the existing storefront test configuration fixes the ordinary `npm test` invocation without weakening assertions or timeouts. Workspace typecheck, strict Python types, Ruff, Bandit and lint passed; lint retains four existing warnings. Hydrogen, merchant and UI builds, Python wheel creation and package-scope validation passed. Gitleaks scanned all 129 commits with no findings; private files remain ignored and absent from the current Git index. The configured security scan bridge passed over changed files.
+
+Deployed source, runtime artifacts, three private configuration files, two images, effective settings and routing match the frozen local release package. The new test configuration and status updates are local changes awaiting review. Desktop/mobile public storefront, chat widget and studio checks returned HTTP 200 with zero page errors, overflow or scoped axe violations; Escape and focus return passed. All 17 synthetic support HTTP checks passed without paid inference or real financial/email effects. Current Shopify connection reads succeed. Gmail refresh is rejected and needs owner re-consent; its earlier successful read is historical evidence. Existing Cloudflare tokens still fail native D1 inventory access, so merchant remote migration remains blocked.
+
+A retained recovery drill created a consistent live SQLite snapshot and restored it into an isolated host-local database. It verified the schema and every row, decrypted 240 records, and preserved three jobs and two spending rows. Backup took 0.008804 seconds and restore 0.005933 seconds; the complete measured database drill took 0.036077 seconds. The authoritative database was not replaced. This is a small host-local database drill, not full-service RTO or independent off-host disaster recovery. Four local WAL, ledger, key and overwrite regressions passed. Independent review of the new tooling and test configuration remains pending after an automatic approval rejection; no overall completion or production-readiness verdict is claimed.
+
+No new paid inference, orders, refunds or email sends occurred during these checks. Existing document/PDF changes were preserved. The private recovery checkpoint records exact commands, evidence and next actions for interruption recovery.
+
+Configuration regressions verify the implemented Python/provider boundaries. Existing Rust business thresholds still need a maintained configuration owner before Function activation; full configuration compliance is not claimed. The Hydrogen build also retains its two standard-route warnings. Future measured capacity, continuous uptime, legal acceptance and complete client handoff remain separate gates.
+
+Fresh dependency audit follow-up: the current npm production-classified tree reports four high advisories involving `sharp`, `source-map-js` and propagated Cloudflare tooling. This supersedes the older dated zero-advisory result. Exact live exploit reachability is unverified. A compatible narrow patch is being prepared; final post-patch audit and gates are still pending.
+
 ## Publication source verification — 2026-10-08
 
 All ten README files describe the deployed Hydrogen/Python system. Public scale/reliability/privacy/legal plans include assistant workloads, future distributed storage, queues and provider budgets. Python86/86, JavaScript184 with one existing Windows skip, workflow regressions6/6, strict service-directory mypy over14 files, root types/lint/build, Ruff, Bandit, Gitleaks and Semgrep pass; lint retains four existing warnings and Python one upstream deprecation. Full-checkout wheel build/install/import and package-content checks pass after explicit package discovery. Fresh source, correction and release-helper reviews approved their bounded scopes. An outdated Function target, a rollback-worker weakness, the local type-check configuration gap and four source/test findings were corrected before release.
