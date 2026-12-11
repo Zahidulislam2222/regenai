@@ -27,7 +27,7 @@ Shopify support reads use a dedicated installed app with order read/write scopes
 
 ### Processors and delivery
 
-Cloudflare and Caddy deliver the site and process network metadata. Hydrogen reads the Shopify catalog. The Python service stores support records. When enabled, model requests go through OpenRouter to the explicitly configured upstream model. Requesting restricted provider data collection is not proof of a provider's retention behavior; review the applicable processor terms before handling client data. Browser voice processing depends on the browser's service.
+Cloudflare and Caddy deliver the site and process network metadata. Hydrogen reads the Shopify catalog. The Python service stores support records. When enabled, model requests go through OpenRouter to the explicitly configured upstream model. Requesting restricted provider data collection is not proof of a provider's retention behavior; review the applicable processor terms before handling client data. The provider-by-provider record, with sources and the items that block real customer data, is [ASSISTANT-DATA-HANDLING.md](ASSISTANT-DATA-HANDLING.md). Browser voice processing depends on the browser's service.
 
 The deployed assistant response uses private, no-store, no-transform and a strict Content Security Policy. A public-edge response check found no injected analytics script. This does not establish a complete infrastructure log-retention audit or legal compliance.
 

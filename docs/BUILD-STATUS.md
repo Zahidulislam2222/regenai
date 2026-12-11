@@ -1,5 +1,33 @@
 # Build status
 
+## Phase 5 — support assistant completion — in progress since 2026-12-11
+
+**Local changes only. Nothing was deployed, no model was called and no refund or email was sent.**
+
+Done:
+
+- **Untrusted text is kept apart in model requests.** Ticket text, saved preferences, retrieved web pages and pasted email examples used to be sent under the heading "VERIFIED CONTEXT". They now go in a separate section marked as untrusted. The server-side policy check still decides every action.
+- **Offline evaluation set.** Held-out cases and pass thresholds are data files written before the first run. A scripted stand-in for the model, including replies a mistaken or hostile model could give, drives the real HTTP routes. It runs inside `python -m pytest`, so the assistant workflow runs it on every change.
+- **A route to a person.** The storefront assistant and Support Studio show a contact link, including in the failure message. The link and the model use the same configured route, so they cannot disagree; when none is configured both say so. It is a contact page, not a staffed desk.
+- **Provider data-handling record.** [ASSISTANT-DATA-HANDLING.md](ASSISTANT-DATA-HANDLING.md) lists what each provider states about retention, training, regions and contracts, with sources, and seven items that block real customer data.
+
+| Check | Result |
+|---|---|
+| Assistant tests, lint, types, security scan | Pass: 114 tests (86 before), ruff, mypy and bandit clean |
+| Offline evaluation, case set 2026-12-11.2 | 69/69: action correctness 17, escalation 6, model-reply gating 16, approval 7, isolation 5, injection 4, bounded input 7, cost control 3, outage 4. Every threshold is 100% and every case is required by name |
+| Does the evaluation notice a broken guardrail? | Four guardrails were broken one at a time in a working copy; each run failed on the expected case |
+| Storefront types, lint, tests, build | Pass; lint 0 errors, 4 standing warnings; storefront 210 tests plus one existing Windows skip |
+| Support Studio contact link in a browser | Checked on a loopback instance: visible, correct address, no console errors |
+
+Limits:
+
+- The offline evaluation does not call a model. It proves the system's guardrails, not the real model's wording, refusals or languages. In particular, a chat reply is shown as the model wrote it, so whether the real model wrongly claims an action is unmeasured. Cases and thresholds for a paid run exist; no runner is committed, and the run needs cost approval and has not happened.
+- The independent review first returned *changes required*: the storefront link ignored the configured route, one threshold could still pass with a case deleted, and two injection checks could not fail. These were fixed; the recheck verdict is recorded in the phase notes.
+- The two paid model checks from October used the old request layout. The new layout has not been tried with the real model.
+- The refund and reply on test order #1001 have not been run. A read-only trial shows the two expected blockers: the Gmail consent has expired and Shopify refuses order data until protected customer data access is granted for the app. Both are owner actions, and the refund and email need the owner's approval.
+- An email imported from the inbox always goes to human review, because nothing classifies its reason. The proof will file the ticket by hand.
+- The setting that asks providers not to collect data is a routing filter, not zero retention, and the company that runs the model is not pinned.
+
 ## Phase 4 — buyer platform — closed 2026-12-11
 
 **Staging was released with owner approval. The main site was not changed and still runs the October release.**
