@@ -32,7 +32,7 @@ Tasks and the owner-action list are in [section 12C](#12c-rule-alignment-workstr
 
 Owner decision, 2026-12-11: the project is delivered in exactly ten phases, strictly in order. **This table is the execution order.** It replaces the 2026-10-03 frontend-first table, which stays below as history. The detailed task contracts in sections 7–12C are unchanged; each phase names the contracts it uses.
 
-**Current position: phases 1–3 are closed. Phase 4 is next and has not started; its owner actions (O3, O4, O8) are requested before it begins.**
+**Current position: phases 1–4 are closed. Phase 5 is next and has not started; its owner actions (O1, O14) are requested before it begins. Deploying the storefront fixes to the main site still needs owner approval.**
 
 ### Rules that keep the order serial
 
@@ -51,7 +51,7 @@ Owner decision, 2026-12-11: the project is delivered in exactly ten phases, stri
 | 1 | Shopping journey | Browse, search, categories, compare, product pages, cart screen | Former F1 | — | Built desktop and mobile journey passes | **Closed** by owner decision 2026-12-11. Carried forward: independent storefront review → phase 3 |
 | 2 | Frontend completeness | Help, contact, policies, responsive layout, motion, SEO, live review release | Former F2 | — | Source-pinned frontend live with route, link, SEO and automated accessibility checks | **Closed** by owner decision 2026-12-11. Carried forward: manual screen-reader pass → phase 8 |
 | 3 | Clean base and project records | Finish and review the interrupted dependency patch; split and commit the waiting changes; rule files, tracker, requirements, design pointer, study folder, memory fix, current decision records | G01–G08, G16, carried F1 review | Permission to commit locally on separate branches; which environments run the agent (Windows, WSL or both); O11 | Clean working tree of reviewed commits; measured audit result recorded; all six document roles present; decision records match the running system; reviewer verdict recorded | **Closed 2026-12-11.** Four reviewed local commits; audit measured; review approved with non-blocking findings. Added during the phase: storefront relay and cache fixes, React Router and Hono patches, pre-commit hook repair. Open owner items: confirm requirements and review triggers; approve deploying the storefront fixes |
-| 4 | Buyer platform | Development-store test checkout and customer account | Former B1; B08, B09 | O3, O4, O8 | One test order with Admin readback; login, order view and logout on staging; two browsers keep separate carts; public ordering still closed unless the owner opens it | Not started (earlier partial evidence is historical) |
+| 4 | Buyer platform | Development-store test checkout and customer account | Former B1; B08, B09 | O3, O4, O8 | One test order with Admin readback; login, order view and logout on staging; two browsers keep separate carts; public ordering still closed unless the owner opens it | **Closed 2026-12-11.** Test order #1001 placed by the owner through Shopify checkout with the test gateway and read in Shopify Admin (test mode, no payment); sign-in, order list and sign-out verified on staging; two-visitor cart check 19/19; cart review findings fixed; staging release with parity. Public ordering stays closed. Open: Admin API readback refused (see O14); main not deployed; cart buyer identity deferred |
 | 5 | Support assistant completion | Gmail reconnected; refund and reply proven on the phase 4 test order; evaluation set; provider data record; human contact path | G09, G10; assistant acceptance contract | O1; cost approval only if a paid evaluation run is wanted | Refund receipt and reply reconciled on owned test resources; offline evaluation suite passes its written thresholds; provider record dated with sources | Not started |
 | 6 | Merchant platform | Remote isolated database, install and OAuth, real webhook delivery, Function activation where eligible | Former B2; C01–C10; G14 | O2, O10 | Six migrations applied on an isolated remote database; cross-shop denial proven remotely; signed delivery received; each Function activated or owner-deferred | Not started (local work exists) |
 | 7 | Selected commercial features and recommendations | Only the D and E rows the owner selects | D01–D06, E01–E06 | O13 | Every D and E row is Verified or owner-Deferred by name | Not started |
@@ -489,6 +489,7 @@ Nothing in this table has been requested or verified yet. Items the owner cannot
 | O11 | Decide whether historical dossier entries may move to a linked private archive | G16 | Recorded owner decision | Dossier stays long |
 | O12 | Complete a manual screen-reader pass of the shopping journey, or approve a named alternative | P05 | Dated notes of the pass | Accessibility claim stays "automated checks only" |
 | O13 | Select which commercial and recommendation rows (D01–D06, E01–E06) are built and which are deferred | Phase 7 | Recorded owner selection | Phase 7 cannot start |
+| O14 | Approve protected customer data access for the support assistant's Shopify app (found 2026-12-11: the Admin API refuses the Order object) | Phase 5 refund and reply test on order #1001 | A read of order #1001 through the assistant's connection | Refund and order lookups stay unverified |
 
 Each action is requested at the start of the phase that needs it, as listed in the ten-phase table: phase 3 needs O11; phase 4 needs O3, O4, O8; phase 5 needs O1; phase 6 needs O2, O10; phase 7 needs O13; phase 8 needs O6, O12; phase 9 needs O9; phase 10 needs O7. O5 is covered by the review step inside phase 3.
 
@@ -522,7 +523,7 @@ The G tasks run inside the [ten-phase plan](#ten-phase-serial-delivery-plan--act
 | Scope | Delivery condition | Current status |
 |---|---|---|
 | Visual storefront | Phase A evidence + accepted refinements | Review delivered; visual acceptance pending |
-| Shopify SSR/catalog/cart/accounts | B11 real-flow evidence | Catalog and SSR live read-only on main and staging (release evidence 2026-10-04); public cart closed; test order and buyer login/logout open (B1) |
+| Shopify SSR/catalog/cart/accounts | B11 real-flow evidence | Catalog and SSR live read-only on main and staging; public cart closed (501) on both; one development-store test order and customer sign-in, order list and sign-out verified on staging 2026-12-11; cart buyer identity not built |
 | Merchant auth/review/content/webhooks | C10 evidence | Local auth repair, uninstall and privacy webhooks tested; remote database, install and subscriptions blocked on access (B2) |
 | Four Functions | C08/C09 schema/runner/activation evidence per target | Three in an inactive draft version, one experimental; activation unverified |
 | Support assistant | Rule 24 gates (G09–G12) plus verified refund and reply on owned test resources | Deployed; Shopify reads verified, Gmail refresh rejected 2026-10-15; live actions disabled; evaluations, provider record and monitoring open |

@@ -1,5 +1,36 @@
 # Build status
 
+## Phase 4 — buyer platform — closed 2026-12-11
+
+**Staging was released with owner approval. The main site was not changed and still runs the October release.**
+
+What was built:
+
+- The three cart findings from the storefront review are fixed. A production process refuses to start without an explicit catalog source. A cart line from outside the owned catalog can be removed instead of blocking the page. After an add or an increase the cart is read again, and a request undoes its own change if a concurrent write pushed the cart over a limit.
+- The signed-in account page lists the customer's recent orders from the Shopify Customer Account API. Errors show an unavailable state; orders are never invented.
+
+The fresh-context review first returned *changes required*: a temporary Shopify error would have deleted a valid cart reference, an over-limit cart could not be reduced, and a reference to a cart Shopify no longer holds was a dead end. All three were fixed and the recheck returned *approve with non-blocking findings*. One of those findings was fixed afterwards and covered by tests; the others are scheduled for phase 8.
+
+| Check | Result |
+|---|---|
+| Types, lint, build, codegen | Pass; lint 0 errors, 4 standing warnings |
+| Full JavaScript suite | Pass: storefront 197 plus one existing Windows skip, merchant 28, UI 4, ancillary 9 |
+| Relay and cache HTTP check of the built server | 9/9, zero outbound requests |
+| Two-visitor cart check, built server against the development store | 19/19: separate carts, no cross-access, stale reference cleared; no order created |
+| Staging release | No drift before; 147/147 files and exact image after; 11/11 origin checks; other services and Caddy unchanged; rollback point kept, drill not run |
+| Public staging through Cloudflare | Relay paths 404, cart write 501, account pages private and uncached |
+| Test order | One order, #1001, placed by the owner through Shopify-hosted checkout with the test gateway. Shopify Admin: test mode, no payment processed |
+| Account flow on staging | Owner signed in with a one-time code; the page listed #1001; sign-out worked; a visitor without a session sees no customer data |
+
+Limits:
+
+- The order was read in Shopify Admin through the owner's browser. Readback through the Admin API was refused because the support assistant's app is not approved for protected customer data. That approval is an owner action for phase 5.
+- The cart runs on a loopback address and the account on staging, so the signed-in customer is not attached to the cart.
+- The owner typed the store password, email, payment test values and one-time code. The agent did not.
+- No screen-reader pass of the new order table or cart notices, no rollback drill, and no main-site release.
+
+Two local commits (`fix/cart-review-findings`, `feat/account-order-view`) plus this record. Nothing was pushed.
+
 ## Phase 3 — clean base and project records — closed 2026-12-11
 
 **Local changes only. Nothing was deployed; the live site still runs the 2026-10-08 release.**

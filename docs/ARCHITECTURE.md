@@ -1,6 +1,6 @@
 # Architecture
 
-Updated 2026-12-11 (structure and status review). The phase 3 storefront fixes of the same date, which block Shopify relay paths and keep private responses out of caches, are local and not yet deployed. RegenAI combines a Shopify-backed storefront with a Python support assistant. Public ordering is closed. Components described as planned or locally tested have their own release gates. Runtime and test statements keep their original dates, the latest being 2026-10-15, and were not rerun for this update.
+Updated 2026-12-11 (structure and status review). The storefront fixes of the same date, which block Shopify relay paths and keep private responses out of caches, run on staging since the phase 4 release and are not yet deployed to the main site. RegenAI combines a Shopify-backed storefront with a Python support assistant. Public ordering is closed. Components described as planned or locally tested have their own release gates. Runtime and test statements keep their original dates, the latest being 2026-10-15, and were not rerun for this update.
 
 ## Stack and layout
 
@@ -77,7 +77,8 @@ Browser sessions use secure HttpOnly cookies, private responses bypass shared ca
 | Data | Owner | Note |
 |---|---|---|
 | Products, variants, prices, inventory, orders, checkout, customer accounts | Shopify | The storefront keeps no durable copy; fixtures never replace live data in Shopify mode |
-| Cart | Shopify cart, referenced by an HttpOnly cookie | Cart writes through this storefront return 501. In the deployed release, Hydrogen's relay paths can still reach Shopify (fixed locally, not deployed). Whether Shopify itself accepts direct cart writes made with the public token is not verified. |
+| Cart | Shopify cart, referenced by an HttpOnly cookie | Cart writes through the hosted storefront return 501. A loopback-only sandbox cart exists for development-store test orders: it accepts only owned variants within configured limits, re-reads the cart after each increase, and offers Shopify's checkout link only for an owned cart within limits. On the main site Hydrogen's relay paths can still reach Shopify until the fix is deployed there. Whether Shopify itself accepts direct cart writes made with the public token is not verified. |
+| Customer account | Shopify Customer Account API; tokens in the encrypted session cookie | Enabled on staging only. The signed-in page lists recent orders read from Shopify per request; nothing is stored or cached, and failures show an unavailable state. |
 | Design notes, FAQs, categories, copy, prompts, rulebook | Versioned data and template files | Kept outside business logic |
 | Conversations, tickets, policies, approvals, audit, jobs, spend reservations | Assistant SQLite | Payloads encrypted; identifiers and timestamps are plain metadata |
 | Shopify and Gmail grants | Encrypted connection records in the assistant database | Gmail consent is in Testing and needs renewal |

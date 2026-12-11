@@ -11,8 +11,8 @@ Delivery follows ten phases strictly in order; one phase closes before the next 
 | 1 | Shopping journey | Closed |
 | 2 | Frontend completeness | Closed |
 | 3 | Clean base and project records | Closed 2026-12-11 |
-| 4 | Buyer platform: test checkout and customer account | Next |
-| 5 | Support assistant completion: refund, reply, evaluations | Not started |
+| 4 | Buyer platform: test checkout and customer account | Closed 2026-12-11 |
+| 5 | Support assistant completion: refund, reply, evaluations | Next |
 | 6 | Merchant platform: remote database, install, webhooks, Functions | Not started |
 | 7 | Selected commercial features and recommendations | Not started |
 | 8 | Security, privacy and accessibility | Not started |
