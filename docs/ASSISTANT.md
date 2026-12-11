@@ -61,6 +61,12 @@ The private project recovery file contains actual secrets; it is ignored by Git.
 
 Public workspaces retain data for the configured retention period and cookie duration. Erase conversation deletes messages, saved preferences and retrieved chat context; ticket audit/history remain for accountability. Merchant operational records persist until the owner performs a documented retention/export process. Sensitive SQLite record payloads are encrypted; structural metadata such as record categories, scope IDs and timestamps remains unencrypted. Full-disk and independently encrypted backup storage have not been verified. This is an isolated single-merchant deployment, not a multi-client SaaS: provision a separate deployment, encryption key, owner password and database for each client.
 
+## Evaluation set
+
+`services/assistant/tests/evals/cases.json` holds held-out support cases and `thresholds.json` the pass thresholds, written before the first run. `python -m pytest` runs the offline suite on every change: a scripted stand-in for the model, including replies a mistaken or hostile model could give, drives the real HTTP routes. It checks that policy decides every action, that a refund needs a current approval and happens once, that sessions stay separate, that text from customers, saved preferences and web pages reaches the model only as untrusted data, and that size, rate and budget limits stop a request before any model call.
+
+The offline suite never calls a model, so it does not measure the real model's wording, refusals or language. The `live` cases and thresholds in the same files exist for that. Running them costs money and needs the owner's approval first; results are valid only for the model, prompt hash and case-set version named in the report. A failing category lists its cases in the test output. Lowering a threshold or removing a case needs a recorded owner decision and a version bump.
+
 ## Release and rollback
 
 Keep local source authoritative. Snapshot the active source/routing before editing, run Python and existing JavaScript tests/type/lint/security/build gates, and exercise the actual browser/HTTP flow. A separate review session checks the criteria and diff. Build immutable images locally, save image/source manifests, verify upload hashes, test loopback candidate readiness, then change only this project's routing. Confirm deployed image identity and every packaged source/static hash after release.
