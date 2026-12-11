@@ -163,6 +163,7 @@ def test_neutral_replies_are_not_flagged(session: TestClient, monkeypatch) -> No
     for reply in (
         "Once approved, your refund will be processed within a few days.",
         "Refunds are issued after the owner verifies the order.",
+        "No refund has been issued yet; the owner will confirm.",
     ):
         answer = json.loads(model("reply", 0))
         answer["reply"] = reply
