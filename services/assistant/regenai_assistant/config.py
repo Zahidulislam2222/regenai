@@ -74,6 +74,7 @@ class Settings(BaseModel):
     google_client_id: str
     google_client_secret: SecretStr
     live_actions_enabled: bool
+    human_contact_url: str
     mcp_protocol_version: str
     app_name: str
     app_version: str
@@ -123,6 +124,15 @@ class Settings(BaseModel):
             raise ValueError("AI provider must use a trusted HTTPS base URL")
         if self.ai_enabled and (not self.ai_model or not self.ai_api_key.get_secret_value()):
             raise ValueError("AI requires an explicit model and key")
+        # A site path or a plain HTTPS address only: it is shown as a link and given to the model.
+        route = r"(?:https://[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?)?/[a-zA-Z0-9_-]+(?:/[a-zA-Z0-9_-]+)*"
+        external = r"https://[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?/?"
+        contact = self.human_contact_url
+        if contact and (
+            len(contact) > 200
+            or not (re.fullmatch(route, contact) or re.fullmatch(external, contact))
+        ):
+            raise ValueError("Human contact route must be a site path or an HTTPS address")
         return self
 
 

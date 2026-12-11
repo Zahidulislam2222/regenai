@@ -80,6 +80,7 @@
     "text_63": "Support ticket",
     "text_64": "Recorded in the workspace audit"
   },
+  "contact_label": "Contact a person",
   "disclosure": "Review recommendations before approving. Live refunds and email sending are disabled.",
   "channels": {
     "demo": "Workspace",

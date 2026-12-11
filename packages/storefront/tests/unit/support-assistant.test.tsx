@@ -17,6 +17,80 @@ describe('storefront support assistant', () => {
     expect(screen.getByRole('link', {name: ui.assistant_studio})).toHaveAttribute('href', '/assistant');
   });
 
+  it('offers a route to a person at first use and again when the assistant fails', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+    render(<SupportAssistant />);
+    fireEvent.click(screen.getByRole('button', {name: ui.assistant_label}));
+    const alert = await screen.findByRole('alert');
+    const links = screen.getAllByRole('link', {name: ui.assistant_contact});
+    expect(links).toHaveLength(2);
+    links.forEach((link) => expect(link).toHaveAttribute('href', '/contact'));
+    expect(alert).toContainElement(links[0]);
+    expect(ui.assistant_unavailable).toMatch(/person/);
+  });
+
+  it('keeps the route to a person visible while the assistant works normally', async () => {
+    const fetch = vi.fn()
+      .mockResolvedValueOnce({ok: true, json: async () => ({role: 'demo'})})
+      .mockResolvedValueOnce({ok: true, json: async () => ({message_max_chars: 4000})})
+      .mockResolvedValueOnce({ok: true, json: async () => ({messages: []})});
+    vi.stubGlobal('fetch', fetch);
+    render(<SupportAssistant />);
+    fireEvent.click(screen.getByRole('button', {name: ui.assistant_label}));
+    await screen.findByText(ui.assistant_welcome);
+    expect(screen.getByRole('link', {name: ui.assistant_contact})).toHaveAttribute('href', '/contact');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it.each([
+    ['https://help.example.test/contact', 'https://help.example.test/contact'],
+    ['/help/people', '/help/people'],
+    ['javascript:alert(1)', '/contact'],
+    ['//attacker.example', '/contact'],
+    ['/\\attacker.example', '/contact'],
+    ['/\t/attacker.example', '/contact'],
+    ['https://user@attacker.example', '/contact'],
+    ['https://help.example.test/contact?next=x', '/contact'],
+    [42, '/contact'],
+  ])('uses the route the service reports (%s) so link and answers agree', async (reported, shown) => {
+    vi.stubGlobal('fetch', vi.fn()
+      .mockResolvedValueOnce({ok: true, json: async () => ({role: 'demo'})})
+      .mockResolvedValueOnce({ok: true, json: async () => ({human_contact_url: reported})})
+      .mockResolvedValueOnce({ok: true, json: async () => ({messages: []})}));
+    render(<SupportAssistant />);
+    fireEvent.click(screen.getByRole('button', {name: ui.assistant_label}));
+    await screen.findByText(ui.assistant_welcome);
+    await waitFor(() => expect(screen.getByRole('link', {name: ui.assistant_contact})).toHaveAttribute('href', shown));
+  });
+
+  it('shows no contact link when the service reports that no route is configured', async () => {
+    vi.stubGlobal('fetch', vi.fn()
+      .mockResolvedValueOnce({ok: true, json: async () => ({role: 'demo'})})
+      .mockResolvedValueOnce({ok: true, json: async () => ({human_contact_url: ''})})
+      .mockResolvedValueOnce({ok: true, json: async () => ({messages: []})}));
+    render(<SupportAssistant />);
+    fireEvent.click(screen.getByRole('button', {name: ui.assistant_label}));
+    await screen.findByText(ui.assistant_welcome);
+    await waitFor(() => expect(screen.queryByRole('link', {name: ui.assistant_contact})).toBeNull());
+  });
+
+  it('does not mention a contact link in the failure message when none is shown', async () => {
+    vi.stubGlobal('fetch', vi.fn()
+      .mockResolvedValueOnce({ok: true, json: async () => ({role: 'demo'})})
+      .mockResolvedValueOnce({ok: true, json: async () => ({human_contact_url: ''})})
+      .mockResolvedValueOnce({ok: true, json: async () => ({messages: []})})
+      .mockRejectedValueOnce(new Error('offline')));
+    render(<SupportAssistant />);
+    fireEvent.click(screen.getByRole('button', {name: ui.assistant_label}));
+    await screen.findByText(ui.assistant_welcome);
+    fireEvent.change(screen.getByLabelText(ui.assistant_message), {target: {value: 'Hello'}});
+    fireEvent.click(screen.getByRole('button', {name: ui.assistant_send}));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(ui.assistant_unavailable_plain);
+    expect(alert).not.toHaveTextContent(/contact link/);
+    expect(screen.queryByRole('link', {name: ui.assistant_contact})).toBeNull();
+  });
+
   it('restores the server session and submits questions using same-origin credentials', async () => {
     const fetch = vi.fn()
       .mockResolvedValueOnce({ok: true, json: async () => ({role: 'demo'})})

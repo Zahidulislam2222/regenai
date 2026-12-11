@@ -5,6 +5,8 @@ import {recoverySettings} from '../../config/recovery';
 import {ui} from '../../content/recovery-ui';
 
 type Message = {id: string; role: 'user' | 'assistant'; text: string};
+/** Same shape the service accepts: a site path or a plain HTTPS address. */
+const CONTACT_ROUTE = /^(?:(?:https:\/\/[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?)?\/[a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)*|https:\/\/[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?\/?)$/;
 const config = recoverySettings.assistant;
 
 /** Same-origin chat, with the session and credentials owned by the Python service. */
@@ -16,6 +18,7 @@ export function SupportAssistant() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [error, setError] = useState('');
   const [limit, setLimit] = useState<number>();
+  const [contact, setContact] = useState<string>(config.contactPath);
   const active = useRef<AbortController | null>(null);
   const log = useRef<HTMLDivElement>(null);
 
@@ -54,6 +57,9 @@ export function SupportAssistant() {
           .slice(-config.maxVisibleMessages));
       }
       if (typeof settings.message_max_chars === 'number') setLimit(settings.message_max_chars);
+      // The service owns the route to a person, so the link and the assistant's answers agree.
+      const route = settings.human_contact_url;
+      if (route === '' || (typeof route === 'string' && route.length <= 200 && CONTACT_ROUTE.test(route))) setContact(route);
       setReady(true);
     } catch {setError(ui.assistant_unavailable);} finally {setBusy(false);}
   }
@@ -100,7 +106,9 @@ export function SupportAssistant() {
           </div>)}
           {busy && <p className="small muted" role="status">{ui.assistant_thinking}</p>}
         </div>
-        {error && <div className="support-error" role="alert"><p>{error}</p>
+        {error && <div className="support-error" role="alert">
+          <p>{contact ? error : ui.assistant_unavailable_plain}</p>
+          {contact && <a className="support-contact-link" href={contact}>{ui.assistant_contact}</a>}
           {!ready && <button className="text-link" onClick={() => void initialize()} disabled={busy}>
             {ui.assistant_retry}</button>}</div>}
         <form className="support-compose" onSubmit={(event) => void send(event)}>
@@ -110,6 +118,8 @@ export function SupportAssistant() {
           <button type="submit" disabled={!ready || busy || !message.trim()}
             aria-label={ui.assistant_send}><Send size={19} /></button>
         </form>
+        {contact && <a className="support-studio-link support-contact-link" href={contact}>
+          {ui.assistant_contact}</a>}
         <a className="support-studio-link" href={config.basePath}>
           {ui.assistant_studio}<ArrowUpRight size={16} /></a>
       </Dialog.Content>

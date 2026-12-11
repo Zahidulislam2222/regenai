@@ -7,6 +7,7 @@ export const recoverySettings = {
   maxCartLines: 30,
   assistant: {
     basePath: '/assistant',
+    contactPath: '/contact',
     requestTimeoutMs: 45000,
     maxVisibleMessages: 20,
   },

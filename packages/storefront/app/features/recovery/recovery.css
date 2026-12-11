@@ -3001,4 +3001,6 @@ main:focus {
 .support-compose button { min-width: 46px; border: 0; border-radius: 3px; color: var(--white); background: var(--blue); }
 .support-compose button:disabled { opacity: .45; }
 .support-studio-link { display: flex; align-items: center; gap: 8px; color: var(--blue); font: 10px var(--mono); margin-top: 18px; }
+.support-contact-link { display: inline-flex; align-items: center; min-height: 24px; color: var(--blue); font-size: 12px; text-decoration: underline; }
+.support-error .support-contact-link { margin-right: 18px; }
 @media (max-width: 600px) { .support-launcher { right: 16px; bottom: 16px; } .support-panel { right: 16px; bottom: 16px; padding: 20px; max-height: calc(100dvh - 32px); } }

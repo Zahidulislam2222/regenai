@@ -120,6 +120,7 @@ textarea { resize: vertical; line-height: 1.8; }
 .timeline-row { padding: 14px 0; border-bottom: 1px solid var(--line); font-size: 11px; line-height: 1.8; overflow-wrap: anywhere; }
 .timeline-row strong { font-weight: 500; }
 .timeline-row small { display: block; color: var(--muted); font: 9px/1.8 var(--mono); }
+.footer a { display: inline-flex; align-items: center; min-height: 24px; color: var(--ink, inherit); font-size: 11px; text-decoration: underline; }
 .footer { display: flex; justify-content: space-between; gap: 16px; margin-top: 44px; padding: 24px 0 8px; border-top: 1px solid var(--line); color: var(--muted); font: 9px var(--mono); }
 #toast { position: sticky; top: 12px; z-index: 10; padding: 14px 18px; margin-top: 15px; background: var(--white); border: 1px solid var(--blue); border-radius: 3px; font-size: 12px; line-height: 1.8; }
 #toast.error { color: var(--danger); border-color: currentColor; }

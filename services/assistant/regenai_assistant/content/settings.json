@@ -82,6 +82,7 @@
   "google_client_id": "",
   "google_client_secret": "",
   "live_actions_enabled": false,
+  "human_contact_url": "/contact",
   "mcp_protocol_version": "2025-11-25",
   "app_name": "RegenAI Support Studio",
   "app_version": "0.1.0",

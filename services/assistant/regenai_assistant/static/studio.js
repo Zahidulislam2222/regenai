@@ -212,7 +212,7 @@ const Recognition=window.SpeechRecognition || window.webkitSpeechRecognition;
 if (Recognition) {$('#voice-input').addEventListener('click',() => {const recognition=new Recognition();recognition.lang=$('#voice-language').value;recognition.onresult=(event) => {$('#chat-message').value=event.results[0][0].transcript;$('#chat-message').focus();};recognition.onerror=() => notify(ui.text_57,true);recognition.start();});} else {$('#voice-input').disabled=true;$('#voice-input').textContent=ui.text_58;}
 async function start() {
   try {
-    config=await api('config');ui=config.ui.text;labels=config.ui.panels;$('#disclosure').textContent=config.disclosure;$('#chat-message').maxLength=config.message_max_chars;$('#memory-text').maxLength=config.memory_max_chars;$('#web-sources').textContent=ui.text_59 + config.web_sources.join(', ');
+    config=await api('config');ui=config.ui.text;labels=config.ui.panels;$('#disclosure').textContent=config.disclosure;if(config.human_contact_url){const contact=$('#human-contact');contact.href=config.human_contact_url;contact.textContent=config.ui.contact_label;contact.hidden=false;}$('#chat-message').maxLength=config.message_max_chars;$('#memory-text').maxLength=config.memory_max_chars;$('#web-sources').textContent=ui.text_59 + config.web_sources.join(', ');
     await api('session','POST',{});await refresh();
     const health=await fetch(base + '/health').then((response)=>response.json());$('#service-status').textContent=health.worker === 'running' ? ui.text_60 : ui.text_61;
   } catch(error) {notify(error.message,true);$('#service-status').textContent=error.message;}

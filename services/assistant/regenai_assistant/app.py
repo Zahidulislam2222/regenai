@@ -258,6 +258,7 @@ def create_app(settings: Settings | None = None, run_worker: bool = True) -> Fas
             "memory_max_chars": settings.max_memory_chars,
             "web_sources": settings.web_allowed_hosts,
             "live_actions_enabled": settings.live_actions_enabled,
+            "human_contact_url": settings.human_contact_url,
             "disclosure": content("ui.json")["disclosure"],
             "ui": content("ui.json"),
         }
@@ -330,6 +331,8 @@ def create_app(settings: Settings | None = None, run_worker: bool = True) -> Fas
                 "rulebook": workflow.rulebook(scope),
                 "storefront": content("storefront.json"),
                 "synthetic": current["role"] != "owner",
+                "human_contact": settings.human_contact_url
+                or ai.prompts["human_contact_missing"],
             },
             messages=messages,
             image=value.image,
