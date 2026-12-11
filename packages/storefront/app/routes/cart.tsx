@@ -1,16 +1,19 @@
 import {CartForm} from '@shopify/hydrogen';
-import {redirect, useLoaderData, type MetaFunction} from 'react-router';
+import {data, redirect, useLoaderData, type MetaFunction} from 'react-router';
 import type {Route} from './+types/cart';
 import {CartView} from '~/features/recovery/Experience';
 import {ShopifySandboxCartView} from '~/features/recovery/ShopifySandboxCartView';
 import {listShopifyProducts} from '~/lib/shopify-catalog.server';
 import {
-  sandboxCartIsOwned,
+  expiredSandboxCartCookie,
+  inspectSandboxCart,
   validateSandboxAdd,
   validateSandboxRemove,
   validateSandboxUpdate,
   validatedSandboxCheckoutUrl,
 } from '~/lib/sandbox-cart.server';
+
+export type SandboxCartNotice = 'reset' | 'foreign' | 'over-limit' | null;
 
 export const meta: MetaFunction = () => [
   {title: 'Ordering — RegenAI'},
@@ -19,18 +22,47 @@ export const meta: MetaFunction = () => [
 
 export async function loader({context}: Route.LoaderArgs) {
   if (!context.settings.sandboxCheckoutEnabled) return {enabled: false as const};
+  const limits = context.settings.sandboxCart;
+  const storedCartId = context.cart.getCartId();
   const cart = await context.cart.get();
   const products = await listShopifyProducts(
     (document, options) => context.storefront.query(document, options), context.settings.catalog);
-  if (!sandboxCartIsOwned(cart, products)) {
-    throw new Response('Cart contains items outside this sandbox.', {status: 400});
-  }
-  return {
+  const state = inspectSandboxCart(cart, products, limits);
+  const shared = {
     enabled: true as const,
-    cart,
-    maxLineQuantity: context.settings.sandboxCart.maxLineQuantity,
-    maxTotalQuantity: context.settings.sandboxCart.maxTotalQuantity,
-    checkoutUrl: validatedSandboxCheckoutUrl(cart?.checkoutUrl, context.settings.checkoutDomain),
+    maxLineQuantity: limits.maxLineQuantity,
+    maxTotalQuantity: limits.maxTotalQuantity,
+  };
+  const empty = {...shared, cart: null, checkoutUrl: null, foreignLineIds: [] as string[]};
+  const forgetCart = {headers: {'Set-Cookie': expiredSandboxCartCookie(context.settings.secureCookies)}};
+  if (state.state === 'upstream-error') {
+    // Temporary: keep the stored reference so a retry can still find the cart.
+    throw new Response('Shopify could not load the cart. Try again.', {status: 502});
+  }
+  if (state.state === 'unreadable') {
+    // The stored cart cannot be understood, so drop the reference instead of
+    // leaving the visitor with a page that fails until the cookie expires.
+    return data({...empty, notice: 'reset' as SandboxCartNotice}, forgetCart);
+  }
+  if (state.state === 'absent') {
+    // A stored reference to a cart Shopify no longer holds (expired or checked
+    // out) is dropped quietly so the next add starts a fresh cart.
+    return storedCartId
+      ? data({...empty, notice: null as SandboxCartNotice}, forgetCart)
+      : {...empty, notice: null as SandboxCartNotice};
+  }
+  const notice: SandboxCartNotice = state.foreignLineIds.length > 0 ? 'foreign'
+    : state.overLimit ? 'over-limit' : null;
+  return {
+    ...shared,
+    // The cart object carries Shopify's checkout address too. When checkout is
+    // withheld it is blanked here, so the address is not in the page data either.
+    cart: notice === null || !cart ? cart : {...cart, checkoutUrl: ''},
+    // Checkout is offered only for a cart that is entirely owned and within limits.
+    checkoutUrl: notice === null
+      ? validatedSandboxCheckoutUrl(cart?.checkoutUrl, context.settings.checkoutDomain) : null,
+    notice,
+    foreignLineIds: state.foreignLineIds,
   };
 }
 
@@ -38,6 +70,7 @@ export async function action({request, context}: Route.ActionArgs) {
   if (!context.settings.sandboxCheckoutEnabled) {
     throw new Response('Sandbox checkout is not enabled for this concept experience.', {status: 501});
   }
+  const limits = context.settings.sandboxCart;
   const formData = await request.formData();
   let intent: string | undefined;
   let inputs: Record<string, unknown>;
@@ -52,29 +85,66 @@ export async function action({request, context}: Route.ActionArgs) {
       intent !== CartForm.ACTIONS.LinesRemove) {
     throw new Response('Unsupported sandbox cart action.', {status: 400});
   }
-  const current = await context.cart.get();
+  const storedCartId = context.cart.getCartId();
+  const fetched = await context.cart.get();
   const products = await listShopifyProducts(
     (document, options) => context.storefront.query(document, options), context.settings.catalog);
-  if (!sandboxCartIsOwned(current, products)) {
-    throw new Response('Cart contains items outside this sandbox.', {status: 400});
+  const before = inspectSandboxCart(fetched, products, limits);
+  const forgetCart = {'Set-Cookie': expiredSandboxCartCookie(context.settings.secureCookies)};
+  if (before.state === 'upstream-error') {
+    throw new Response('Shopify could not load the cart. Try again.', {status: 502});
   }
+  if (before.state === 'unreadable') {
+    throw new Response('The stored cart could not be read and was cleared.', {status: 409, headers: forgetCart});
+  }
+  // The stored reference points at a cart Shopify no longer holds.
+  const stale = before.state === 'absent' && Boolean(storedCartId);
+  if (stale && intent !== CartForm.ACTIONS.LinesAdd) {
+    throw new Response('This cart no longer exists and was cleared.', {status: 409, headers: forgetCart});
+  }
+  const current = before.state === 'ok' ? fetched : null;
+  const currentLines = before.state === 'ok' ? before.lines : [];
+  // A line from outside the owned catalog can always be removed; nothing else
+  // is allowed until it is gone.
+  if (before.state === 'ok' && before.foreignLineIds.length > 0 && intent !== CartForm.ACTIONS.LinesRemove) {
+    throw new Response('Remove the unavailable item before changing this cart.', {status: 409});
+  }
+
   let result;
+  // Set only for a write that raises a quantity; lowering one cannot break a limit.
+  let revert: ((cartId: string) => Promise<unknown>) | null = null;
   if (intent === CartForm.ACTIONS.LinesAdd) {
-    let lines;
+    let lines: {merchandiseId: string; quantity: number}[];
     try {
-      lines = validateSandboxAdd(inputs.lines, current, products, context.settings.sandboxCart);
+      lines = validateSandboxAdd(inputs.lines, current, products, limits);
     } catch {
       throw new Response('Invalid or unavailable sandbox line.', {status: 400});
     }
-    result = await context.cart.addLines(lines);
+    // A stale reference would make Shopify reject the add, so start a new cart.
+    result = stale ? await context.cart.create({lines}) : await context.cart.addLines(lines);
+    const added = lines[0];
+    revert = async (cartId) => {
+      const latest = inspectSandboxCart(await context.cart.get({cartId}), products, limits);
+      const line = latest.state === 'ok'
+        ? latest.lines.find((item) => item.merchandiseId === added.merchandiseId) : undefined;
+      if (!line) return;
+      const quantity = line.quantity - added.quantity;
+      return quantity > 0
+        ? context.cart.updateLines([{id: line.id, quantity}], {cartId})
+        : context.cart.removeLines([line.id], {cartId});
+    };
   } else if (intent === CartForm.ACTIONS.LinesUpdate) {
-    let lines;
+    let lines: {id: string; quantity: number}[];
     try {
-      lines = validateSandboxUpdate(inputs.lines, current, products, context.settings.sandboxCart);
+      lines = validateSandboxUpdate(inputs.lines, current, products, limits);
     } catch {
       throw new Response('Invalid sandbox line update.', {status: 400});
     }
+    const previous = currentLines.find((line) => line.id === lines[0].id);
     result = await context.cart.updateLines(lines);
+    if (previous && lines[0].quantity > previous.quantity) {
+      revert = (cartId) => context.cart.updateLines([{id: previous.id, quantity: previous.quantity}], {cartId});
+    }
   } else {
     let lineIds;
     try {
@@ -87,12 +157,40 @@ export async function action({request, context}: Route.ActionArgs) {
   if (result.errors?.length || result.userErrors?.length || !result.cart?.id) {
     throw new Response('Shopify could not update the sandbox cart.', {status: 502});
   }
-  const headers = context.cart.setCartId(result.cart.id);
+  const cartId = result.cart.id;
+  const headers = context.cart.setCartId(cartId);
+
+  // Validation ran against the cart as it was read. Another request may have
+  // written in between, so check what Shopify now holds and undo this request's
+  // own increase once if the cart broke a limit.
+  if (revert) {
+    let after;
+    try {
+      after = inspectSandboxCart(await context.cart.get({cartId}), products, limits);
+    } catch {
+      after = {state: 'upstream-error' as const};
+    }
+    if (after.state !== 'ok') {
+      // The write succeeded but could not be confirmed. Keep the cart reference
+      // so the visitor is not left with an orphaned cart; the cart page decides
+      // whether checkout may be offered.
+      throw new Response('Shopify could not confirm the cart. Review it and try again.', {status: 502, headers});
+    }
+    if (after.foreignLineIds.length > 0 || after.overLimit) {
+      try {
+        await revert(cartId);
+      } catch {
+        // Best effort: the cart page withholds checkout while the cart is over a limit.
+      }
+      throw new Response('The cart changed at the same time. Review it and try again.', {status: 409, headers});
+    }
+  }
   return redirect('/cart', {headers});
 }
 
 export default function CartRoute() {
   const result = useLoaderData<typeof loader>();
   return result.enabled ? <ShopifySandboxCartView cart={result.cart} checkoutUrl={result.checkoutUrl}
-    maxLineQuantity={result.maxLineQuantity} maxTotalQuantity={result.maxTotalQuantity} /> : <CartView />;
+    maxLineQuantity={result.maxLineQuantity} maxTotalQuantity={result.maxTotalQuantity}
+    notice={result.notice} foreignLineIds={result.foreignLineIds} /> : <CartView />;
 }

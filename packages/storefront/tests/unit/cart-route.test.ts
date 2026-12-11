@@ -1,0 +1,255 @@
+// @vitest-environment node
+// Node's own Response keeps Set-Cookie readable; the browser-like test environment hides it.
+import {beforeEach, describe, expect, it, vi} from 'vitest';
+import type {ShopifyCatalogProduct} from '../../app/lib/shopify-catalog.server';
+
+const owned = 'gid://shopify/ProductVariant/123';
+const foreign = 'gid://shopify/ProductVariant/999';
+const product: ShopifyCatalogProduct = {
+  id: 'gid://shopify/Product/1', handle: 'regenai-concept-pulse',
+  name: 'Pulse', description: '', kind: 'Recovery', availableForSale: true,
+  image: {url: 'https://cdn.shopify.com/image.png', altText: null, width: 100, height: 100},
+  images: [{url: 'https://cdn.shopify.com/image.png', altText: null, width: 100, height: 100}],
+  options: [], complete: true,
+  variants: [{id: owned, title: 'Standard', availableForSale: true,
+    selectedOptions: [], price: {amount: '10.00', currencyCode: 'USD'}}],
+};
+
+vi.mock('~/lib/shopify-catalog.server', () => ({
+  listShopifyProducts: vi.fn(async () => [product]),
+}));
+
+const {loader, action} = await import('../../app/routes/cart');
+
+type Line = {id: string; quantity: number; merchandise: {id: string}};
+const cartOf = (...lines: Line[]) => ({
+  id: 'gid://shopify/Cart/c1', checkoutUrl: 'https://checkout.example.test/cart/c/c1',
+  lines: {nodes: lines},
+});
+const line = (id: string, quantity: number, merchandiseId = owned): Line =>
+  ({id, quantity, merchandise: {id: merchandiseId}});
+
+function context(carts: unknown[], enabled = true, storedCartId: string | null = 'gid://shopify/Cart/c1') {
+  const get = vi.fn();
+  carts.forEach((cart) => cart instanceof Error ? get.mockRejectedValueOnce(cart) : get.mockResolvedValueOnce(cart));
+  const written = {cart: {id: 'gid://shopify/Cart/c1'}};
+  return {
+    settings: {
+      sandboxCheckoutEnabled: enabled,
+      sandboxCart: {maxLineQuantity: 4, maxTotalQuantity: 5, maxLines: 2},
+      catalog: {}, checkoutDomain: 'checkout.example.test', secureCookies: true,
+    },
+    storefront: {query: vi.fn()},
+    cart: {
+      get,
+      getCartId: vi.fn(() => storedCartId ?? undefined),
+      create: vi.fn().mockResolvedValue({cart: {id: 'gid://shopify/Cart/new'}}),
+      addLines: vi.fn().mockResolvedValue(written),
+      updateLines: vi.fn().mockResolvedValue(written),
+      removeLines: vi.fn().mockResolvedValue(written),
+      setCartId: vi.fn(() => new Headers({'Set-Cookie': 'cart=c1'})),
+    },
+  };
+}
+
+function post(action: string, inputs: unknown): Request {
+  const body = new FormData();
+  body.set('cartFormInput', JSON.stringify({action, inputs}));
+  return {formData: async () => body} as unknown as Request;
+}
+
+async function thrown(task: Promise<unknown>): Promise<Response> {
+  try {
+    await task;
+  } catch (error) {
+    expect(error).toBeInstanceOf(Response);
+    return error as Response;
+  }
+  throw new Error('Expected the route to throw a response.');
+}
+
+describe('sandbox cart route', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it('stays closed when the sandbox is off', async () => {
+    const closed = context([], false);
+    expect(await loader({context: closed} as never)).toEqual({enabled: false});
+    const response = await thrown(action({context: closed, request: post('LinesAdd', {})} as never));
+    expect(response.status).toBe(501);
+    for (const call of [closed.cart.get, closed.cart.getCartId, closed.cart.create, closed.cart.addLines,
+      closed.cart.updateLines, closed.cart.removeLines, closed.storefront.query]) {
+      expect(call).not.toHaveBeenCalled();
+    }
+  });
+
+  it('offers checkout only for an owned cart within limits', async () => {
+    const ok = await loader({context: context([cartOf(line('l1', 2))])} as never) as Record<string, unknown>;
+    expect(ok.checkoutUrl).toBe('https://checkout.example.test/cart/c/c1');
+    expect(ok.notice).toBeNull();
+
+    const over = await loader({context: context([cartOf(line('l1', 4), line('l2', 4))])} as never) as Record<string, unknown>;
+    expect(over.checkoutUrl).toBeNull();
+    expect(over.notice).toBe('over-limit');
+    // The withheld address must not travel in the page data either.
+    expect(JSON.stringify(over)).not.toContain('checkout.example.test');
+    expect(JSON.stringify(ok)).toContain('checkout.example.test');
+  });
+
+  it('renders a cart with a foreign line, withholds checkout and names the line', async () => {
+    const result = await loader({context: context([cartOf(line('l1', 1), line('l2', 1, foreign))])} as never) as Record<string, unknown>;
+    expect(result.checkoutUrl).toBeNull();
+    expect(result.notice).toBe('foreign');
+    expect(result.foreignLineIds).toEqual(['l2']);
+    expect(JSON.stringify(result)).not.toContain('checkout.example.test');
+  });
+
+  it('clears the cookie when the stored cart cannot be read', async () => {
+    const result = await loader({context: context([{lines: {nodes: 'broken'}}])} as never) as
+      {data: Record<string, unknown>; init: {headers: Record<string, string>}};
+    expect(result.data.notice).toBe('reset');
+    expect(result.data.cart).toBeNull();
+    expect(result.init.headers['Set-Cookie']).toBe('cart=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax; Secure');
+
+    const response = await thrown(action({context: context([{lines: {nodes: 'broken'}}]),
+      request: post('LinesRemove', {lineIds: ['l1']})} as never));
+    expect(response.status).toBe(409);
+    expect(response.headers.get('Set-Cookie')).toContain('Max-Age=0');
+  });
+
+  it('lets a foreign line be removed and refuses other changes until it is gone', async () => {
+    const mixed = cartOf(line('l1', 1), line('l2', 1, foreign));
+    const blocked = context([mixed]);
+    const refused = await thrown(action({context: blocked,
+      request: post('LinesAdd', {lines: [{merchandiseId: owned, quantity: 1}]})} as never));
+    expect(refused.status).toBe(409);
+    expect(blocked.cart.addLines).not.toHaveBeenCalled();
+
+    const removing = context([mixed]);
+    const done = await action({context: removing, request: post('LinesRemove', {lineIds: ['l2']})} as never) as Response;
+    expect(done.status).toBe(302);
+    expect(removing.cart.removeLines).toHaveBeenCalledWith(['l2']);
+  });
+
+  it('accepts a write that leaves the cart within limits', async () => {
+    const calm = context([cartOf(line('l1', 1)), cartOf(line('l1', 2))]);
+    const done = await action({context: calm,
+      request: post('LinesAdd', {lines: [{merchandiseId: owned, quantity: 1}]})} as never) as Response;
+    expect(done.status).toBe(302);
+    expect(calm.cart.get).toHaveBeenNthCalledWith(2, {cartId: 'gid://shopify/Cart/c1'});
+    expect(calm.cart.updateLines).not.toHaveBeenCalled();
+    expect(calm.cart.removeLines).not.toHaveBeenCalled();
+  });
+
+  it('reverts its own add when a concurrent write pushed the cart over a limit', async () => {
+    // Read: 2 in the cart, so adding 2 is valid. Another request adds 2 in
+    // between, so Shopify ends with 6 against a line limit of 4.
+    const raced = context([cartOf(line('l1', 2)), cartOf(line('l1', 6)), cartOf(line('l1', 6))]);
+    const response = await thrown(action({context: raced,
+      request: post('LinesAdd', {lines: [{merchandiseId: owned, quantity: 2}]})} as never));
+    expect(response.status).toBe(409);
+    expect(raced.cart.addLines).toHaveBeenCalledOnce();
+    expect(raced.cart.updateLines).toHaveBeenCalledWith([{id: 'l1', quantity: 4}], {cartId: 'gid://shopify/Cart/c1'});
+    expect(response.headers.get('Set-Cookie')).toBe('cart=c1');
+  });
+
+  it('removes the line entirely when reverting an add that created it', async () => {
+    const other = 'gid://shopify/ProductVariant/123';
+    const raced = context([cartOf(), cartOf(line('l9', 1, other), line('a', 1, foreign)), cartOf(line('l9', 1, other))]);
+    const response = await thrown(action({context: raced,
+      request: post('LinesAdd', {lines: [{merchandiseId: owned, quantity: 1}]})} as never));
+    expect(response.status).toBe(409);
+    expect(raced.cart.removeLines).toHaveBeenCalledWith(['l9'], {cartId: 'gid://shopify/Cart/c1'});
+  });
+
+  it('restores the previous quantity when a raced update breaks the total', async () => {
+    const raced = context([cartOf(line('l1', 1), line('l2', 1)), cartOf(line('l1', 4), line('l2', 3))]);
+    const response = await thrown(action({context: raced,
+      request: post('LinesUpdate', {lines: [{id: 'l1', quantity: 4}]})} as never));
+    expect(response.status).toBe(409);
+    expect(raced.cart.updateLines).toHaveBeenLastCalledWith([{id: 'l1', quantity: 1}], {cartId: 'gid://shopify/Cart/c1'});
+  });
+
+  it('still answers 409 when the revert itself fails', async () => {
+    const raced = context([cartOf(line('l1', 1), line('l2', 1)), cartOf(line('l1', 4), line('l2', 3))]);
+    raced.cart.updateLines.mockResolvedValueOnce({cart: {id: 'gid://shopify/Cart/c1'}})
+      .mockRejectedValueOnce(new Error('upstream'));
+    const response = await thrown(action({context: raced,
+      request: post('LinesUpdate', {lines: [{id: 'l1', quantity: 4}]})} as never));
+    expect(response.status).toBe(409);
+  });
+
+  it('keeps the cart reference when Shopify answers with a temporary error', async () => {
+    const throttled = {errors: [{message: 'Throttled'}]};
+    const reading = await thrown(loader({context: context([throttled])} as never) as Promise<unknown>);
+    expect(reading.status).toBe(502);
+    expect(reading.headers.get('Set-Cookie')).toBeNull();
+
+    const writing = context([throttled]);
+    const response = await thrown(action({context: writing,
+      request: post('LinesAdd', {lines: [{merchandiseId: owned, quantity: 1}]})} as never));
+    expect(response.status).toBe(502);
+    expect(response.headers.get('Set-Cookie')).toBeNull();
+    expect(writing.cart.addLines).not.toHaveBeenCalled();
+  });
+
+  it('drops a reference to a cart Shopify no longer holds and starts a fresh cart on add', async () => {
+    const stale = await loader({context: context([null])} as never) as
+      {data: Record<string, unknown>; init: {headers: Record<string, string>}};
+    expect(stale.data.notice).toBeNull();
+    expect(stale.data.cart).toBeNull();
+    expect(stale.init.headers['Set-Cookie']).toContain('Max-Age=0');
+
+    // No stored reference at all: plain empty cart, nothing to clear.
+    const fresh = await loader({context: context([null], true, null)} as never) as Record<string, unknown>;
+    expect(fresh.cart).toBeNull();
+    expect(fresh.init).toBeUndefined();
+
+    const adding = context([null, cartOf(line('l1', 1))]);
+    const done = await action({context: adding,
+      request: post('LinesAdd', {lines: [{merchandiseId: owned, quantity: 1}]})} as never) as Response;
+    expect(done.status).toBe(302);
+    expect(adding.cart.create).toHaveBeenCalledWith({lines: [{merchandiseId: owned, quantity: 1}]});
+    expect(adding.cart.addLines).not.toHaveBeenCalled();
+    expect(adding.cart.setCartId).toHaveBeenCalledWith('gid://shopify/Cart/new');
+
+    const removing = context([null]);
+    const refused = await thrown(action({context: removing,
+      request: post('LinesRemove', {lineIds: ['l1']})} as never));
+    expect(refused.status).toBe(409);
+    expect(refused.headers.get('Set-Cookie')).toContain('Max-Age=0');
+    expect(removing.cart.removeLines).not.toHaveBeenCalled();
+  });
+
+  it('adds to a first cart without a stored reference through the normal add', async () => {
+    const first = context([null, cartOf(line('l1', 1))], true, null);
+    const done = await action({context: first,
+      request: post('LinesAdd', {lines: [{merchandiseId: owned, quantity: 1}]})} as never) as Response;
+    expect(done.status).toBe(302);
+    expect(first.cart.addLines).toHaveBeenCalledOnce();
+    expect(first.cart.create).not.toHaveBeenCalled();
+  });
+
+  it('lets an over-limit cart be reduced step by step without reverting', async () => {
+    // Line limit 4, total limit 5: the cart holds 4 + 4.
+    const over = context([cartOf(line('l1', 4), line('l2', 4))]);
+    const done = await action({context: over,
+      request: post('LinesUpdate', {lines: [{id: 'l1', quantity: 3}]})} as never) as Response;
+    expect(done.status).toBe(302);
+    expect(over.cart.updateLines).toHaveBeenCalledTimes(1);
+    expect(over.cart.updateLines).toHaveBeenCalledWith([{id: 'l1', quantity: 3}]);
+    // A decrease needs no confirmation read and is never undone.
+    expect(over.cart.get).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the new cart reference when the confirming read fails', async () => {
+    for (const second of [new Error('network'), {errors: [{message: 'Throttled'}]}, null]) {
+      const unconfirmed = context([cartOf(line('l1', 1)), second]);
+      const response = await thrown(action({context: unconfirmed,
+        request: post('LinesAdd', {lines: [{merchandiseId: owned, quantity: 1}]})} as never));
+      expect(response.status).toBe(502);
+      expect(response.headers.get('Set-Cookie')).toBe('cart=c1');
+      expect(unconfirmed.cart.updateLines).not.toHaveBeenCalled();
+      expect(unconfirmed.cart.removeLines).not.toHaveBeenCalled();
+    }
+  });
+});

@@ -21,6 +21,20 @@ const validInput = (overrides: Record<string, string> = {}) => ({
 });
 
 describe('storefront settings boundary', () => {
+  it('requires an explicit catalog source in production', () => {
+    const production = {NODE_ENV: 'production', LOCAL_DEVELOPMENT: 'false',
+      PUBLIC_CANONICAL_ORIGIN: 'https://shop.example.test'};
+    expect(() => loadStorefrontSettings(validInput(production)))
+      .toThrow('Invalid or missing setting: CATALOG_SOURCE');
+    expect(() => loadStorefrontSettings(validInput({...production, CATALOG_SOURCE: ''})))
+      .toThrow('Invalid or missing setting: CATALOG_SOURCE');
+    expect(loadStorefrontSettings(validInput({...production, CATALOG_SOURCE: 'fixture'})).catalogSource)
+      .toBe('fixture');
+    expect(loadStorefrontSettings(validInput({...production, CATALOG_SOURCE: 'shopify'})).catalogSource)
+      .toBe('shopify');
+    expect(loadStorefrontSettings(validInput({NODE_ENV: 'test'})).catalogSource).toBe('fixture');
+  });
+
   it('keeps Shopify data and sandbox checkout behind separate validated settings', () => {
     const defaults = loadStorefrontSettings(validInput());
     expect(defaults.catalogSource).toBe('fixture');
@@ -144,6 +158,7 @@ describe('storefront settings boundary', () => {
   it('sets Secure only for validated HTTPS origins and loopback HTTP requires explicit local mode', () => {
     expect(loadStorefrontSettings(validInput({
       NODE_ENV: 'production',
+      CATALOG_SOURCE: 'fixture',
       LOCAL_DEVELOPMENT: 'false',
       PUBLIC_CANONICAL_ORIGIN: 'https://shop.example.test',
     })).session.secure).toBe(true);

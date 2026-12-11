@@ -9,11 +9,21 @@ function amount(value: {amount: string; currencyCode: string} | null | undefined
     .format(Number(value.amount));
 }
 
-export function ShopifySandboxCartView({cart, checkoutUrl, maxLineQuantity, maxTotalQuantity}: {
+type CartNotice = 'reset' | 'foreign' | 'over-limit' | null;
+
+const noticeCopy: Record<Exclude<CartNotice, null>, string> = {
+  reset: editorial.ui.shopifyCartResetNotice,
+  foreign: editorial.ui.shopifyCartForeignNotice,
+  'over-limit': editorial.ui.shopifyCartOverLimitNotice,
+};
+
+export function ShopifySandboxCartView({cart, checkoutUrl, maxLineQuantity, maxTotalQuantity, notice = null, foreignLineIds = []}: {
   cart: CartReturn | null;
   checkoutUrl: string | null;
   maxLineQuantity: number;
   maxTotalQuantity: number;
+  notice?: CartNotice;
+  foreignLineIds?: string[];
 }) {
   const lines = cart?.lines?.nodes ?? [];
   const totalQuantity = lines.reduce((sum, line) => sum + line.quantity, 0);
@@ -22,6 +32,7 @@ export function ShopifySandboxCartView({cart, checkoutUrl, maxLineQuantity, maxT
       <p className="eyebrow">LOCAL DEVELOPMENT STORE / TEST ORDERS ONLY</p>
       <h1>{editorial.ui.shopifyCartHeading}</h1>
       <p>{editorial.ui.shopifyCartDescription}</p>
+      {notice && <p role="status">{noticeCopy[notice]}</p>}
       {lines.length === 0 ? (
         <div className="empty-state"><p>{editorial.ui.shopifyCartEmpty}</p>
           <Link className="button" to="/collections/all">Explore the collection <ArrowUpRight size={18} /></Link>
@@ -31,11 +42,13 @@ export function ShopifySandboxCartView({cart, checkoutUrl, maxLineQuantity, maxT
           <div className="cart-lines">{lines.map((line) => {
             const variant = line.merchandise;
             const product = variant?.product;
+            const foreign = foreignLineIds.includes(line.id);
             return <article className="cart-line" key={line.id}>
               {variant?.image?.url && <img src={variant.image.url}
                 alt={variant.image.altText || product?.title || editorial.ui.shopifyCartImageAlt} width={96} height={96} />}
               <div><h2>{product?.title || editorial.ui.shopifyCartProductFallback}</h2><p>{variant?.title}</p>
-                <div className="shopify-cart-quantity" role="group"
+                {/* While a foreign line is present only removal is accepted, so no line offers quantity controls. */}
+                {!foreign && notice !== 'foreign' && <div className="shopify-cart-quantity" role="group"
                   aria-label={`${editorial.ui.shopifyCartQuantity}: ${product?.title || editorial.ui.shopifyCartProductFallback}`}>
                   <CartForm route="/cart" action={CartForm.ACTIONS.LinesUpdate}
                     inputs={{lines: [{id: line.id, quantity: line.quantity - 1}]}}>
@@ -50,7 +63,7 @@ export function ShopifySandboxCartView({cart, checkoutUrl, maxLineQuantity, maxT
                       <Plus size={15} />
                     </button>}
                   </CartForm>
-                </div>
+                </div>}
                 <p>{amount(line.cost?.totalAmount)}</p></div>
               <CartForm route="/cart" action={CartForm.ACTIONS.LinesRemove} inputs={{lineIds: [line.id]}}>
                 {(fetcher) => <button type="submit" disabled={fetcher.state !== 'idle'}

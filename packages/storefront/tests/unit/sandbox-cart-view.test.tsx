@@ -1,0 +1,55 @@
+import {render, screen, cleanup} from '@testing-library/react';
+import {createRoutesStub} from 'react-router';
+import {afterEach, describe, expect, it} from 'vitest';
+import {ShopifySandboxCartView} from '../../app/features/recovery/ShopifySandboxCartView';
+import {editorial} from '../../app/content/recovery-editorial';
+
+const cartLine = (id: string, title: string) => ({
+  id, quantity: 1,
+  cost: {totalAmount: {amount: '10.00', currencyCode: 'USD'}},
+  merchandise: {id: `variant-${id}`, title: 'Standard', product: {title, handle: 'p'}},
+});
+const cart = {
+  id: 'gid://shopify/Cart/c1',
+  lines: {nodes: [cartLine('l1', 'Pulse'), cartLine('l2', 'Elsewhere')]},
+  cost: {subtotalAmount: {amount: '20.00', currencyCode: 'USD'}},
+};
+
+function show(props: Partial<Parameters<typeof ShopifySandboxCartView>[0]>) {
+  const Stub = createRoutesStub([{path: '/cart', Component: () => <ShopifySandboxCartView
+    cart={cart as never} checkoutUrl={null} maxLineQuantity={4} maxTotalQuantity={12} {...props} />}]);
+  return render(<Stub initialEntries={['/cart']} />);
+}
+
+describe('sandbox cart view', () => {
+  afterEach(cleanup);
+
+  it('offers checkout and no notice for a normal cart', async () => {
+    show({checkoutUrl: 'https://checkout.example.test/c'});
+    expect(await screen.findByRole('link', {name: /open test checkout/i})).toBeTruthy();
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.getAllByRole('group')).toHaveLength(2);
+  });
+
+  it('explains a foreign line, keeps only its remove control and hides checkout', async () => {
+    show({notice: 'foreign', foreignLineIds: ['l2']});
+    expect((await screen.findByRole('status')).textContent).toBe(editorial.ui.shopifyCartForeignNotice);
+    // Only removal is accepted while a foreign line is present, so no line offers quantity controls.
+    expect(screen.queryAllByRole('group')).toHaveLength(0);
+    expect(screen.getByRole('button', {name: `${editorial.ui.shopifyCartRemove} Elsewhere`})).toBeTruthy();
+    expect(screen.getByRole('button', {name: `${editorial.ui.shopifyCartRemove} Pulse`})).toBeTruthy();
+    expect(screen.queryByRole('button', {name: `${editorial.ui.shopifyCartIncrease} Elsewhere`})).toBeNull();
+    expect(screen.queryByRole('link', {name: /open test checkout/i})).toBeNull();
+  });
+
+  it('explains an over-limit cart and a cleared cart', async () => {
+    show({notice: 'over-limit'});
+    expect((await screen.findByRole('status')).textContent).toBe(editorial.ui.shopifyCartOverLimitNotice);
+    // The way out of an over-limit cart is the decrease control, so it must be offered.
+    expect(screen.getAllByRole('group')).toHaveLength(2);
+    cleanup();
+    show({cart: null, notice: 'reset'});
+    expect((await screen.findByRole('status')).textContent).toBe(editorial.ui.shopifyCartResetNotice);
+    expect(screen.getByText(editorial.ui.shopifyCartEmpty)).toBeTruthy();
+  });
+});

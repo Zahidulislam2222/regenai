@@ -153,7 +153,10 @@
     "shopifyCartDescription": "This cart is connected to the Shopify development store. It cannot place a fulfilled retail order.",
     "shopifyCartEmpty": "Your cart is empty.",
     "shopifyCartImageAlt": "Product image",
-    "shopifyCartProductFallback": "Product"
+    "shopifyCartProductFallback": "Product",
+    "shopifyCartResetNotice": "Your saved cart could not be read, so it was cleared. Nothing was ordered.",
+    "shopifyCartForeignNotice": "One item in this cart is no longer part of this collection. Remove it to continue.",
+    "shopifyCartOverLimitNotice": "This cart is over the test limit. Reduce the quantities to continue to checkout."
   },
   "questions": [
     {

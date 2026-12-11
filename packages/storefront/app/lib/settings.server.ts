@@ -282,6 +282,11 @@ function parseDsn(value: string, name: string): string {
 
 export function loadStorefrontSettings(input: SettingsInput): StorefrontSettings {
   const mode = validRuntimeMode(input.NODE_ENV);
+  // A production process must say which catalog it serves. Falling back to the
+  // fixture would put design data on a public site without anyone choosing it.
+  if (mode === 'production' && (input.CATALOG_SOURCE === undefined || input.CATALOG_SOURCE === '')) {
+    invalid('CATALOG_SOURCE');
+  }
   const catalogSource = input.CATALOG_SOURCE ?? 'fixture';
   if (catalogSource !== 'fixture' && catalogSource !== 'shopify') invalid('CATALOG_SOURCE');
   const sandboxCheckoutEnabled = flag(input, 'SANDBOX_CHECKOUT_ENABLED', false);

@@ -14,7 +14,7 @@ docker compose --env-file deploy/hydrogen/.env -f deploy/hydrogen/compose.yaml c
 docker compose --env-file deploy/hydrogen/.env -f deploy/hydrogen/compose.yaml build
 ```
 
-The runtime file sets canonical origin and the required Shopify variables. Keep public ordering and Customer Account disabled unless their intended release has passed acceptance. The container uses a non-root user, read-only filesystem, dropped capabilities, bounded resources and `/readyz` health checks. The versioned product model has a precompressed sidecar; private HTML/cart/account responses keep separate cache rules.
+The runtime file sets canonical origin and the required Shopify variables. It must also set `CATALOG_SOURCE` (`shopify` for a hosted site): a production process refuses to start without it, so that fixture data is never served by accident. Keep public ordering and Customer Account disabled unless their intended release has passed acceptance. The container uses a non-root user, read-only filesystem, dropped capabilities, bounded resources and `/readyz` health checks. The versioned product model has a precompressed sidecar; private HTML/cart/account responses keep separate cache rules.
 
 ## Promotion and recovery
 

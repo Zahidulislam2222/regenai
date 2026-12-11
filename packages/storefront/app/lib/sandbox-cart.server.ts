@@ -86,7 +86,7 @@ export function validateSandboxUpdate(
   const input = object(lines[0]);
   if (!input || Object.keys(input).some((key) => !['id', 'quantity'].includes(key)) ||
       typeof input.id !== 'string' || !Number.isSafeInteger(input.quantity) ||
-      Number(input.quantity) < 1 || Number(input.quantity) > limits.maxLineQuantity) {
+      Number(input.quantity) < 1) {
     throw new Error('Invalid sandbox line update');
   }
   const current = existingLines(currentCart);
@@ -97,11 +97,16 @@ export function validateSandboxUpdate(
   const target = current.find((line) => line.id === input.id);
   if (!target) throw new Error('Unknown sandbox line');
   const quantity = Number(input.quantity);
-  if (quantity > target.quantity && !ownedVariants(products, true).has(target.merchandiseId)) {
-    throw new Error('Variant is unavailable in this sandbox');
+  // Lowering a quantity is always allowed, so a cart that is over a limit can
+  // be brought back under it one step at a time. Limits apply to increases.
+  if (quantity > target.quantity) {
+    if (quantity > limits.maxLineQuantity) throw new Error('Invalid sandbox line update');
+    if (!ownedVariants(products, true).has(target.merchandiseId)) {
+      throw new Error('Variant is unavailable in this sandbox');
+    }
+    const total = current.reduce((sum, line) => sum + line.quantity, 0) - target.quantity + quantity;
+    if (total > limits.maxTotalQuantity) throw new Error('Sandbox quantity limit exceeded');
   }
-  const total = current.reduce((sum, line) => sum + line.quantity, 0) - target.quantity + quantity;
-  if (total > limits.maxTotalQuantity) throw new Error('Sandbox quantity limit exceeded');
   return [{id: target.id, quantity}];
 }
 
@@ -112,6 +117,60 @@ export function sandboxCartIsOwned(cart: unknown, products: ShopifyCatalogProduc
   } catch {
     return false;
   }
+}
+
+type SandboxCartLine = {id: string; merchandiseId: string; quantity: number};
+
+export type SandboxCartInspection =
+  /** Shopify holds no such cart: none was created yet, or it expired or was checked out. */
+  | {state: 'absent'}
+  /** Shopify answered with errors and no cart. Temporary; the stored reference may still be valid. */
+  | {state: 'upstream-error'}
+  /** A cart came back in a shape this code does not understand. */
+  | {state: 'unreadable'}
+  | {state: 'ok'; lines: SandboxCartLine[]; foreignLineIds: string[]; overLimit: boolean};
+
+/**
+ * Describes a cart as Shopify returned it. Validation before a write cannot see
+ * a concurrent write, so callers inspect the cart again afterwards and before
+ * offering checkout.
+ */
+export function inspectSandboxCart(
+  cart: unknown,
+  products: ShopifyCatalogProduct[],
+  limits: CartLimits,
+): SandboxCartInspection {
+  if (cart === null || cart === undefined) return {state: 'absent'};
+  const source = object(cart);
+  // Hydrogen returns `{errors}` without cart fields when Shopify reports a
+  // GraphQL error, for example while throttled.
+  if (source && source.lines === undefined && Array.isArray(source.errors) && source.errors.length > 0) {
+    return {state: 'upstream-error'};
+  }
+  let lines;
+  try {
+    lines = existingLines(cart);
+  } catch {
+    return {state: 'unreadable'};
+  }
+  const owned = ownedVariants(products, false);
+  const total = lines.reduce((sum, line) => sum + line.quantity, 0);
+  return {
+    state: 'ok',
+    lines,
+    foreignLineIds: lines.filter((line) => !owned.has(line.merchandiseId)).map((line) => line.id),
+    overLimit: lines.length > limits.maxLines || total > limits.maxTotalQuantity ||
+      lines.some((line) => line.quantity > limits.maxLineQuantity),
+  };
+}
+
+// Hydrogen's default cart ID reader and writer use this cookie name; it is a
+// framework contract, not a deployment setting.
+const HYDROGEN_CART_COOKIE = 'cart';
+
+/** A Set-Cookie value that removes the cart reference from the browser. */
+export function expiredSandboxCartCookie(secure: boolean): string {
+  return `${HYDROGEN_CART_COOKIE}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax${secure ? '; Secure' : ''}`;
 }
 
 export function validatedSandboxCheckoutUrl(value: unknown, domain: string): string | null {
