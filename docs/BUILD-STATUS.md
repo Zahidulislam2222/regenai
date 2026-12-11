@@ -1,5 +1,14 @@
 # Build status
 
+## Main site storefront release — 2026-12-11
+
+**With the owner's approval, the storefront verified on staging now serves the main site. The assistant service on main was not changed.**
+
+- Before the release, a read-only check found that the main site is served by the October assistant release (a storefront and the assistant side by side), not by the older storefront the plan named. Every recorded file, settings file, routing file, image and session key of that release matched its record, so the release went ahead against the real target.
+- Only the storefront container was replaced, with the exact image tested on staging and unchanged settings. The assistant, its data, the routing and staging were checked before and after and did not change. All 146 uploaded files match the package.
+- On the public site, pages load, the two Shopify relay paths that phase 3 closed now answer 404 (before: 400 and 500), the closed cart still refuses orders, sign-in pages answer 404 because sign-in is off on main, and every internal link on the home and help pages works. A real browser loaded the six Shopify products and opened the assistant panel without errors.
+- Not on main yet: the phase 5 assistant fixes and the storefront's "Contact a person" link. The rollback command exists but has not been drilled.
+
 ## Phase 5 — support assistant completion — closed 2026-12-11
 
 **Nothing was deployed. With the owner's approval for each, one test refund, one reply email and one capped evaluation of the real model were run from a local copy of the assistant.**
@@ -51,7 +60,7 @@ Limits:
 
 ## Phase 4 — buyer platform — closed 2026-12-11
 
-**Staging was released with owner approval. The main site was not changed and still runs the October release.**
+**Staging was released with owner approval. The main site got the same storefront later the same day (see the main site release above).**
 
 What was built:
 
@@ -76,7 +85,7 @@ Limits:
 - The order was read in Shopify Admin through the owner's browser. Readback through the Admin API was refused because the support assistant's app is not approved for protected customer data. That approval is an owner action for phase 5.
 - The cart runs on a loopback address and the account on staging, so the signed-in customer is not attached to the cart.
 - The owner typed the store password, email, payment test values and one-time code. The agent did not.
-- No screen-reader pass of the new order table or cart notices, no rollback drill, and no main-site release.
+- No screen-reader pass of the new order table or cart notices and no rollback drill.
 
 Two local commits (`fix/cart-review-findings`, `feat/account-order-view`) plus this record. Nothing was pushed.
 
