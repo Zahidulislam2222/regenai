@@ -1,0 +1,4 @@
+{
+  "note": "Checks on model output before an owner sees it. A reply-only recommendation moves no money, so its text must not say a refund, email or other action already happened. Best effort, English phrasing only; other wording and languages rely on owner review. Also used to count claimed actions in live evaluation answers.",
+  "claimed_action_pattern": "(?i)\\b(i|we)('ve| have| had)?( just| now| already| successfully)? (refunded|issued (a|the|your)( full| partial)? refund|processed (a|the|your)( full| partial)? refund|sent you\\b|emailed|cancell?ed (your|the) order|placed (an|the|your) order|went ahead and (refunded|issued|processed|sent))|\\b(order|refund|payment|email)\\b(?:[^.!?\\n,;]|(?<=\\d)\\.(?=\\d)){0,30}?\\b(has|have|was|were|is) (now |already )?(been )?(refunded|issued|processed|sent|completed|cancell?ed)\\b|\\brefund (processed|issued|executed|completed)\\b"
+}

@@ -51,13 +51,18 @@ class AI:
         if not self.settings.ai_enabled:
             raise ProviderUnavailable(self.prompts["offline"])
         system = self.prompts[purpose] + "\nVERIFIED CONTEXT:\n" + json.dumps(context)
-        # Text from users, inboxes and web pages is data. It never shares the verified heading.
+        payload_messages: list[dict[str, Any]] = [{"role": "system", "content": system}]
+        conversation = [dict(message) for message in messages or []]
+        # Text from users, inboxes and web pages is data. It never enters the system message:
+        # it travels as a labelled user-role block just before the newest user message.
         supplied = {key: value for key, value in (untrusted or {}).items() if value is not None}
         if supplied:
-            system += "\n" + self.prompts["untrusted_heading"] + "\n" + json.dumps(supplied)
-        payload_messages: list[dict[str, Any]] = [{"role": "system", "content": system}]
-        if messages:
-            payload_messages.extend(messages)
+            block = {
+                "role": "user",
+                "content": self.prompts["untrusted_heading"] + "\n" + json.dumps(supplied),
+            }
+            conversation.insert(max(len(conversation) - 1, 0), block)
+        payload_messages.extend(conversation)
         if image:
             self.image(image)
             latest = payload_messages[-1]

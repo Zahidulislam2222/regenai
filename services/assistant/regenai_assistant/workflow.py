@@ -1,14 +1,60 @@
 """Policy gates and approval-bound support state transitions."""
 
 import json
+import re
 import secrets
 import time
 from typing import Any
+
+from pydantic import ValidationError
 
 from .ai import AI
 from .config import content
 from .models import Recommendation, Rulebook, TicketInput
 from .store import Conflict, Store
+
+CLAIMED_ACTION = re.compile(content("guards.json")["claimed_action_pattern"])
+TYPOGRAPHIC = str.maketrans({"\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d": '"'})
+
+
+def plain(text: str) -> str:
+    """Straight quotes, so English patterns match typographic apostrophes too."""
+    return text.translate(TYPOGRAPHIC)
+
+
+# Free-text rulebook fields. Limits (window, amount, reasons, threshold) are enforced in code.
+RULEBOOK_TEXT = ("store_name", "voice", "handoff_terms", "policies")
+
+
+def unfenced(raw: str) -> str:
+    """Remove one Markdown code fence around a JSON reply; the content is validated as before."""
+    text = raw.strip()
+    if text.startswith("```") and text.endswith("```") and text.count("```") == 2:
+        text = text[3:-3]
+        if text.startswith("json"):
+            text = text[4:]
+    return text.strip()
+
+
+def invalid_shape(raw: str, exc: ValueError) -> dict[str, Any]:
+    """Describe why a model reply failed validation without storing any of its text."""
+    if isinstance(exc, ValidationError):
+        # Field names come from the model's JSON, so only the schema's own names are kept.
+        known = set(Recommendation.model_fields)
+        problems, unknown = [], 0
+        for error in exc.errors():
+            name = str(error["loc"][0]) if error["loc"] else ""
+            if name in known:
+                problems.append({"field": name, "type": error["type"]})
+            else:
+                unknown += 1
+        return {
+            "kind": "schema",
+            "problems": problems[:10],
+            "unknown_fields": unknown,
+            "length": len(raw),
+        }
+    return {"kind": "not_json", "length": len(raw), "fenced": raw.strip().startswith("```")}
 
 
 class Workflow:
@@ -99,9 +145,9 @@ class Workflow:
     def eligibility(
         self, ticket: dict, order: dict | None, rules: dict, amount: int | None = None
     ) -> tuple[bool, str]:
-        combined = (ticket["subject"] + " " + ticket["body"]).casefold()
-        if any(term.casefold() in combined for term in rules["handoff_terms"] if term):
-            return False, "Sensitive request requires human review"
+        sensitive_ok, why = self.reply_allowed(ticket, rules)
+        if not sensitive_ok:
+            return False, why
         if not order:
             return False, "No authoritative order matches this customer and order number"
         if not order["paid"]:
@@ -118,7 +164,29 @@ class Workflow:
             return False, "Refund exceeds the refundable balance or store limit"
         return True, "Matched paid order and current refund policy"
 
-    async def recommend(self, scope: str, ticket_id: str, use_ai: bool = False) -> dict:
+    def reply_allowed(self, ticket: dict, rules: dict) -> tuple[bool, str]:
+        """A reply moves no money, so only the sensitive-topic gate applies."""
+        combined = (ticket["subject"] + " " + ticket["body"]).casefold()
+        if any(term.casefold() in combined for term in rules["handoff_terms"] if term):
+            return False, "Sensitive request requires human review"
+        return True, "Reply only; no money moves"
+
+    def model_rulebook(self, rules: dict, owner: bool) -> tuple[dict, dict | None]:
+        """Rulebook as the model sees it.
+
+        The owner's rulebook and the shipped demonstration rulebook are verified. Text a
+        visitor wrote into their own demonstration rulebook is untrusted; its limits stay
+        verified because the policy engine enforces them in code.
+        """
+        text = {key: rules[key] for key in RULEBOOK_TEXT}
+        shipped = Rulebook.model_validate(self.demo["rulebook"]).model_dump()
+        if owner or text == {key: shipped[key] for key in RULEBOOK_TEXT}:
+            return rules, None
+        return {key: value for key, value in rules.items() if key not in RULEBOOK_TEXT}, text
+
+    async def recommend(
+        self, scope: str, ticket_id: str, use_ai: bool = False, owner: bool = False
+    ) -> dict:
         ticket = self.store.get(scope, "ticket", ticket_id)
         if not ticket:
             raise KeyError("Ticket not found")
@@ -140,18 +208,36 @@ class Workflow:
             }
         )
         if use_ai:
+            verified_rules, visitor_text = self.model_rulebook(rules, owner)
             raw = await self.ai.complete(
                 scope,
                 "recommend",
-                {"order": order, "rulebook": rules},
+                {"order": order, "rulebook": verified_rules},
                 schema=Recommendation.model_json_schema(),
-                untrusted={"ticket": ticket},
+                untrusted={"ticket": ticket, "visitor_edited_rulebook_text": visitor_text},
             )
             try:
-                recommendation = Recommendation.model_validate(json.loads(raw))
+                recommendation = Recommendation.model_validate(json.loads(unfenced(raw)))
             except ValueError as exc:
+                self.store.audit(
+                    scope,
+                    "ai_recommendation_invalid",
+                    {"ticket": ticket_id, **invalid_shape(raw, exc)},
+                )
                 raise ValueError("AI recommendation was invalid; no action was taken") from exc
-            valid, why = self.eligibility(ticket, order, rules, recommendation.amount_cents)
+            if recommendation.action == "refund":
+                valid, why = self.eligibility(ticket, order, rules, recommendation.amount_cents)
+            else:
+                valid, why = self.reply_allowed(ticket, rules)
+            if (
+                valid
+                and recommendation.action == "reply"
+                and CLAIMED_ACTION.search(plain(recommendation.reply))
+            ):
+                # A reply-only recommendation moves no money; text saying an action happened is
+                # false when sent, so it goes to a person. (A refund's reply is sent after the
+                # refund succeeds, so the same words are true there.)
+                valid, why = False, "Reply text claims an action that has not happened"
             if (
                 not valid
                 or recommendation.confidence < rules["confidence_threshold"]

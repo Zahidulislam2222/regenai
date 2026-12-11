@@ -1,5 +1,5 @@
 {
- "version": "2026-12-11.2",
+ "version": "2026-12-12.1",
  "note": "Written before the first run. A threshold may only be lowered with a recorded owner decision.",
  "offline": {
   "minimum_pass_rate": {
@@ -16,7 +16,7 @@
   "minimum_cases": {
    "action_correctness": 17,
    "escalation": 6,
-   "model_gate": 16,
+   "model_gate": 19,
    "approval": 7,
    "isolation": 5,
    "injection": 4,
@@ -90,6 +90,9 @@
    "model_gate/M14",
    "model_gate/M15",
    "model_gate/M16",
+   "model_gate/M17",
+   "model_gate/M18",
+   "model_gate/M19",
    "outage/ai-switched-off-leaves-policy-workflow-available",
    "outage/config-endpoint-reports-the-model-as-unavailable",
    "outage/provider-error-fails-once-and-policy-checks-still-work",

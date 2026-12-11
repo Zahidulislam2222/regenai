@@ -324,21 +324,24 @@ def create_app(settings: Settings | None = None, run_worker: bool = True) -> Fas
         previous = list(reversed(store.list(scope, "message", settings.max_history_messages)))
         messages = [{"role": m["role"], "content": m["text"]} for m in previous]
         messages.append({"role": "user", "content": value.message})
+        rules, visitor_text = workflow.model_rulebook(
+            workflow.rulebook(scope), current["role"] == "owner"
+        )
         answer = await ai.complete(
             scope,
             "chat",
             {
-                "rulebook": workflow.rulebook(scope),
+                "rulebook": rules,
                 "storefront": content("storefront.json"),
                 "synthetic": current["role"] != "owner",
-                "human_contact": settings.human_contact_url
-                or ai.prompts["human_contact_missing"],
+                "human_contact": settings.human_contact_url or ai.prompts["human_contact_missing"],
             },
             messages=messages,
             image=value.image,
             untrusted={
                 "user_preferences": store.get(scope, "memory", "preferences"),
                 "retrieved_web_source": store.get(scope, "web_context", "latest"),
+                "visitor_edited_rulebook_text": visitor_text,
             },
         )
         store.put(
@@ -386,7 +389,9 @@ def create_app(settings: Settings | None = None, run_worker: bool = True) -> Fas
         ticket = store.get(current["scope"], "ticket", ticket_id)
         if ticket and not ticket["synthetic"]:
             await integrations.lookup_order(ticket)
-        return await workflow.recommend(current["scope"], ticket_id, value.use_ai)
+        return await workflow.recommend(
+            current["scope"], ticket_id, value.use_ai, owner=current["role"] == "owner"
+        )
 
     @app.post(base + "/api/tickets/{ticket_id}/decision")
     async def decision(ticket_id: str, value: DecisionRequest, current: Actor) -> dict:
