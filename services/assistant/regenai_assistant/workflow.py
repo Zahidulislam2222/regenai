@@ -143,8 +143,9 @@ class Workflow:
             raw = await self.ai.complete(
                 scope,
                 "recommend",
-                {"ticket": ticket, "order": order, "rulebook": rules},
+                {"order": order, "rulebook": rules},
                 schema=Recommendation.model_json_schema(),
+                untrusted={"ticket": ticket},
             )
             try:
                 recommendation = Recommendation.model_validate(json.loads(raw))

@@ -330,11 +330,13 @@ def create_app(settings: Settings | None = None, run_worker: bool = True) -> Fas
                 "rulebook": workflow.rulebook(scope),
                 "storefront": content("storefront.json"),
                 "synthetic": current["role"] != "owner",
-                "user_preferences": store.get(scope, "memory", "preferences"),
-                "retrieved_web_source": store.get(scope, "web_context", "latest"),
             },
             messages=messages,
             image=value.image,
+            untrusted={
+                "user_preferences": store.get(scope, "memory", "preferences"),
+                "retrieved_web_source": store.get(scope, "web_context", "latest"),
+            },
         )
         store.put(
             scope,
@@ -399,7 +401,9 @@ def create_app(settings: Settings | None = None, run_worker: bool = True) -> Fas
 
     @app.post(base + "/api/rulebook/draft")
     async def draft(value: ExamplesRequest, current: Actor) -> dict:
-        result = await ai.complete(current["scope"], "rulebook", {"examples": value.examples})
+        result = await ai.complete(
+            current["scope"], "rulebook", {}, untrusted={"examples": value.examples}
+        )
         try:
             proposed = json.loads(result)
             if not isinstance(proposed, dict) or not isinstance(proposed.get("voice"), str):

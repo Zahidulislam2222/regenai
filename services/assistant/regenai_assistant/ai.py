@@ -46,10 +46,15 @@ class AI:
         messages: list[dict] | None = None,
         image: str | None = None,
         schema: dict | None = None,
+        untrusted: dict | None = None,
     ) -> str:
         if not self.settings.ai_enabled:
             raise ProviderUnavailable(self.prompts["offline"])
         system = self.prompts[purpose] + "\nVERIFIED CONTEXT:\n" + json.dumps(context)
+        # Text from users, inboxes and web pages is data. It never shares the verified heading.
+        supplied = {key: value for key, value in (untrusted or {}).items() if value is not None}
+        if supplied:
+            system += "\n" + self.prompts["untrusted_heading"] + "\n" + json.dumps(supplied)
         payload_messages: list[dict[str, Any]] = [{"role": "system", "content": system}]
         if messages:
             payload_messages.extend(messages)
