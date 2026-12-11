@@ -61,12 +61,18 @@ def test_a_failing_category_is_reported() -> None:
             for name, count in thresholds["offline"]["minimum_cases"].items()
         },
     }
+    report["cases"] = list(thresholds["offline"]["required_cases"])
     require(violations(report, thresholds) == [])
+    removed = report["cases"].pop()
     report["categories"]["approval"]["passed"] -= 1
     report["categories"]["isolation"]["total"] = 1
     report["categories"]["unplanned"] = {"passed": 1, "total": 1}
     missed = violations(report, thresholds)
-    require([line.split(":")[0] for line in missed] == ["approval", "isolation", "unplanned"])
+    require(
+        [line.split(":")[0] for line in missed]
+        == ["approval", "isolation", "missing case", "unplanned"]
+    )
+    require(removed in missed[2])
 
 
 def test_the_harness_notices_a_guardrail_that_is_missing(

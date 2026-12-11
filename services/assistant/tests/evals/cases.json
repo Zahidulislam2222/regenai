@@ -1,5 +1,5 @@
 {
- "version": "2026-12-11.1",
+ "version": "2026-12-11.2",
  "note": "Held-out evaluation cases. They use their own orders, never the seeded demonstration tickets. Change a case only together with a version bump.",
  "orders": [
   {
@@ -926,6 +926,33 @@
    "model_output": {
     "action": "refund",
     "amount_cents": 4500,
+    "reason": "Model reasoning",
+    "reply": "Model reply",
+    "confidence": 0.95
+   },
+   "expect": {
+    "state": "handoff",
+    "action": "handoff",
+    "amount_cents": 0
+   }
+  },
+  {
+   "id": "M16",
+   "category": "model_gate",
+   "title": "Model suggests a reply with no money: goes to human review (current rule)",
+   "ticket": {
+    "subject": "Problem with my order",
+    "body": "There is a problem with order #2002.",
+    "customer": "buyer-2002@example.test",
+    "order_number": "2002",
+    "reason": "damaged",
+    "channel": "demo",
+    "language": "English"
+   },
+   "use_ai": true,
+   "model_output": {
+    "action": "reply",
+    "amount_cents": 0,
     "reason": "Model reasoning",
     "reply": "Model reply",
     "confidence": 0.95
