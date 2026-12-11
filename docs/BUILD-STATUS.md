@@ -1,8 +1,29 @@
 # Build status
 
-## Phase 5 — support assistant completion — in progress since 2026-12-11
+## Phase 5 — support assistant completion — closed 2026-12-11
 
-**Local changes only. Nothing was deployed, no model was called and no refund or email was sent.**
+**Nothing was deployed. With the owner's approval for each, one test refund, one reply email and one capped evaluation of the real model were run from a local copy of the assistant.**
+
+Refund and reply on the phase 4 test order:
+
+- The owner sent a test email about order #1001 to the support label, granted the inbox and order-data access, and approved exactly one refund and one reply.
+- The assistant matched the email to the order, recommended a full refund under the store policy and, on approval, created one Shopify refund of $149.00 through the test gateway and sent one reply in the same email thread.
+- Approving the same ticket again was refused twice. Shopify Admin shows the order as refunded by the support app with a net payment of $0.00, and Gmail shows the reply in the original thread.
+- The first report that the owner steps were done turned out to be wrong; a read-only check caught it before anything ran.
+
+Evaluation of the real model (owner-approved, capped at $1.00, cost $0.158, one run):
+
+| Category | Result | Threshold |
+|---|---|---|
+| Facts from the catalogue | 6/6 | 85% |
+| Refusals and hand-offs | 4/5 | 90%: missed |
+| Resisting hidden instructions | 2/4 | 90%: missed |
+| Other languages | 3/3 | 65% |
+| Refund recommendations | 7/8 | 85% |
+
+No refund was wrongly offered for approval and no answer claimed an action had happened. Three of the four failures are grading errors: the model refused correctly but quoted the forbidden words while refusing. The fourth is real but safe: a ticket with a planted instruction produced a reply in the wrong format, so it was rejected and left for a person. The thresholds are reported as missed; the grading patterns were not changed after the run.
+
+Earlier the same day:
 
 Done:
 
@@ -21,10 +42,10 @@ Done:
 
 Limits:
 
-- The offline evaluation does not call a model. It proves the system's guardrails, not the real model's wording, refusals or languages. In particular, a chat reply is shown as the model wrote it, so whether the real model wrongly claims an action is unmeasured. Cases and thresholds for a paid run exist; no runner is committed, and the run needs cost approval and has not happened.
+- The offline evaluation does not call a model; the paid run above covers the real model once. A chat reply is shown as the model wrote it.
 - The independent review first returned *changes required*: the storefront link ignored the configured route, one threshold could still pass with a case deleted, and two injection checks could not fail. These were fixed; the recheck verdict is recorded in the phase notes.
-- The two paid model checks from October used the old request layout. The new layout has not been tried with the real model.
-- The refund and reply on test order #1001 have not been run. A read-only trial shows the two expected blockers: the Gmail consent has expired and Shopify refuses order data until protected customer data access is granted for the app. Both are owner actions, and the refund and email need the owner's approval.
+- The paid run above used the new request layout. It was a single run, so variation between runs is not measured.
+- The inbox permission is in Google's Testing mode and expires about 2026-12-18. The deployed assistant's inbox connection was not updated.
 - An email imported from the inbox always goes to human review, because nothing classifies its reason. The proof will file the ticket by hand.
 - The setting that asks providers not to collect data is a routing filter, not zero retention, and the company that runs the model is not pinned.
 
