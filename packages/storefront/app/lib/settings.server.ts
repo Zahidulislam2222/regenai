@@ -58,11 +58,13 @@ export type CustomerAccountSettings =
   | {
       enabled: true;
       apiVersion: string;
+      orderListSize: number;
       clientId: string;
       shopId: string;
     }
   | {
       enabled: false;
+      orderListSize: number;
       apiVersion: string;
     };
 
@@ -83,6 +85,7 @@ type SettingsInput = Pick<HydrogenEnv, 'PUBLIC_STOREFRONT_API_TOKEN' | 'PUBLIC_S
   STOREFRONT_API_VERSION?: string;
   CUSTOMER_ACCOUNT_ENABLED?: string;
   CUSTOMER_ACCOUNT_API_VERSION?: string;
+  CUSTOMER_ACCOUNT_ORDER_LIST_SIZE?: string;
   HEADER_MENU_HANDLE?: string;
   FOOTER_MENU_HANDLE?: string;
   HYDROGEN_CACHE_NAMESPACE?: string;
@@ -122,7 +125,8 @@ const storefrontEnvironmentKeys: readonly (keyof SettingsInput)[] = [
   'CATALOG_IMAGE_MAX_WIDTH',
   'SANDBOX_CART_MAX_LINE_QUANTITY', 'SANDBOX_CART_MAX_TOTAL_QUANTITY', 'SANDBOX_CART_MAX_LINES',
   'PUBLIC_CANONICAL_ORIGIN', 'STOREFRONT_API_VERSION',
-  'CUSTOMER_ACCOUNT_ENABLED', 'CUSTOMER_ACCOUNT_API_VERSION', 'HEADER_MENU_HANDLE',
+  'CUSTOMER_ACCOUNT_ENABLED', 'CUSTOMER_ACCOUNT_API_VERSION', 'CUSTOMER_ACCOUNT_ORDER_LIST_SIZE',
+  'HEADER_MENU_HANDLE',
   'FOOTER_MENU_HANDLE', 'HYDROGEN_CACHE_NAMESPACE', 'SESSION_COOKIE_NAME',
   'SESSION_COOKIE_MAX_AGE_SECONDS', 'ANALYTICS_ENABLED', 'SENTRY_ENABLED',
   'SENTRY_STOREFRONT_DSN', 'LOCAL_DEVELOPMENT', 'SHOPIFY_CHECKOUT_DOMAIN_ALLOWLIST',
@@ -329,6 +333,8 @@ export function loadStorefrontSettings(input: SettingsInput): StorefrontSettings
     'CUSTOMER_ACCOUNT_API_VERSION',
   );
   const accountEnabled = flag(input, 'CUSTOMER_ACCOUNT_ENABLED', false);
+  const orderListSize = boundedInteger(
+    input.CUSTOMER_ACCOUNT_ORDER_LIST_SIZE, 'CUSTOMER_ACCOUNT_ORDER_LIST_SIZE', 10, 1, 50);
   if (accountEnabled && origin.protocol !== 'https:') {
     invalid('CUSTOMER_ACCOUNT_ENABLED');
   }
@@ -340,9 +346,9 @@ export function loadStorefrontSettings(input: SettingsInput): StorefrontSettings
         }
         const shopId = required(input, 'SHOP_ID');
         if (!/^[a-zA-Z0-9_-]{1,128}$/.test(shopId)) invalid('SHOP_ID');
-        return {enabled: true, apiVersion: accountApiVersion, clientId, shopId};
+        return {enabled: true, apiVersion: accountApiVersion, orderListSize, clientId, shopId};
       })()
-    : {enabled: false, apiVersion: accountApiVersion};
+    : {enabled: false, apiVersion: accountApiVersion, orderListSize};
 
   const analyticsEnabled = flag(input, 'ANALYTICS_ENABLED', false);
   const sentryEnabled = flag(input, 'SENTRY_ENABLED', false);

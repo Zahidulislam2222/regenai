@@ -17,8 +17,10 @@ const graphqlConfig: IGraphQLConfig = {
       ],
     },
 
-    // Add a customer-account project with real operation documents when
-    // account queries are implemented. An empty document glob makes codegen fail.
+    customer: {
+      schema: getSchema('customer-account'),
+      documents: ['./app/graphql/customer-account/*.{ts,tsx,js,jsx}'],
+    },
   },
 };
 

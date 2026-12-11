@@ -156,7 +156,16 @@
     "shopifyCartProductFallback": "Product",
     "shopifyCartResetNotice": "Your saved cart could not be read, so it was cleared. Nothing was ordered.",
     "shopifyCartForeignNotice": "One item in this cart is no longer part of this collection. Remove it to continue.",
-    "shopifyCartOverLimitNotice": "This cart is over the test limit. Reduce the quantities to continue to checkout."
+    "shopifyCartOverLimitNotice": "This cart is over the test limit. Reduce the quantities to continue to checkout.",
+    "accountOrdersHeading": "Recent orders",
+    "accountOrdersIntro": "Orders here are development-store test orders. Nothing is charged or shipped.",
+    "accountOrdersEmpty": "This account has no orders yet.",
+    "accountOrdersUnavailable": "Order history is unavailable right now. No order information was loaded.",
+    "accountOrderColumnOrder": "Order",
+    "accountOrderColumnDate": "Date",
+    "accountOrderColumnStatus": "Payment",
+    "accountOrderColumnTotal": "Total",
+    "accountOrderStatusUnknown": "Not reported"
   },
   "questions": [
     {

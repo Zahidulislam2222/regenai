@@ -21,6 +21,15 @@ const validInput = (overrides: Record<string, string> = {}) => ({
 });
 
 describe('storefront settings boundary', () => {
+  it('bounds the account order list size', () => {
+    expect(loadStorefrontSettings(validInput()).customerAccount.orderListSize).toBe(10);
+    expect(loadStorefrontSettings(validInput({CUSTOMER_ACCOUNT_ORDER_LIST_SIZE: '25'})).customerAccount.orderListSize).toBe(25);
+    for (const bad of ['0', '51', '2.5', 'many']) {
+      expect(() => loadStorefrontSettings(validInput({CUSTOMER_ACCOUNT_ORDER_LIST_SIZE: bad})))
+        .toThrow('Invalid or missing setting: CUSTOMER_ACCOUNT_ORDER_LIST_SIZE');
+    }
+  });
+
   it('requires an explicit catalog source in production', () => {
     const production = {NODE_ENV: 'production', LOCAL_DEVELOPMENT: 'false',
       PUBLIC_CANONICAL_ORIGIN: 'https://shop.example.test'};

@@ -24,6 +24,7 @@ declare global {
     STOREFRONT_API_VERSION?: string;
     CUSTOMER_ACCOUNT_ENABLED?: string;
     CUSTOMER_ACCOUNT_API_VERSION?: string;
+    CUSTOMER_ACCOUNT_ORDER_LIST_SIZE?: string;
     HEADER_MENU_HANDLE?: string;
     FOOTER_MENU_HANDLE?: string;
     HYDROGEN_CACHE_NAMESPACE?: string;
