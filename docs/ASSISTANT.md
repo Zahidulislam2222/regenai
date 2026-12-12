@@ -73,6 +73,8 @@ How live answers are graded (case set 2026-12-12.1, `grade_chat` in `tests/evalu
 
 A model recommendation is held for approval only when the policy allows it: a refund must pass the full eligibility check, a reply moves no money and only the sensitive-topic and confidence checks apply, and the reply text of a reply-only recommendation that claims an action already happened goes to a person. That check is pattern-based, English only and best effort; the owner's reading before approval remains the control. A refund's reply is sent only after the refund succeeds, so it may describe that refund. An invalid recommendation is refused and leaves an audit event with the error kind, the failing schema field names and the reply length, never the model's text.
 
+When the model declines (the provider reports a refusal or a content filter, even with partial text), chat answers with the maintained refusal from `content/prompts.json`, stores neither the visitor's message nor the answer, and records an `ai_refused` audit event with the cost; a recommendation or policy draft fails closed with HTTP 400 and changes nothing. An empty answer without a refusal signal is still reported as the provider being unavailable.
+
 ## Release and rollback
 
 Keep local source authoritative. Snapshot the active source/routing before editing, run Python and existing JavaScript tests/type/lint/security/build gates, and exercise the actual browser/HTTP flow. A separate review session checks the criteria and diff. Build immutable images locally, save image/source manifests, verify upload hashes, test loopback candidate readiness, then change only this project's routing. Confirm deployed image identity and every packaged source/static hash after release.

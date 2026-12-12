@@ -1,5 +1,16 @@
 # Build status
 
+## Phase 5 finished on the main site — 2026-12-12
+
+**With the owner's approval, the phase 5 assistant and the storefront's "Contact a person" link now run on the main site. Live refunds and email sending stay off there.**
+
+- Staging first: the storefront with the contact link, all 147 files matching the package and 11 of 11 server checks passing. Staging has no assistant.
+- Main, first release: both services replaced from one versioned folder after a drift check and a trial run on a copy of the live data. All 182 files match, 13 of 13 server checks pass, and the assistant's tickets, orders, connections and spending record read back unchanged. The renewed Gmail connection was stored and checked twice by reading, with no mail sent.
+- Main, second release: the paid evaluation showed that a model refusal reached visitors as an error. The fix answers with a short maintained refusal, keeps the refused message out of the conversation and shows it in both the storefront widget and Support Studio. It was checked with the real model and then on the live site in a browser.
+- Assistant checks: 189 tests, lint, formatting, types and the security scan pass; the offline evaluation passes 72 of 72. An independent reviewer approved the final change with minor follow-ups.
+- A second capped evaluation of the real model (about $0.15 of a $1.00 approval) meets every threshold when every answer is read; the reading is recorded with the report.
+- Still open: publishing the Google sign-in app needs a privacy policy page, so the Gmail connection must be renewed by the owner about every seven days; the model key in use has no spending limit at the provider; the rollback commands exist but have not been drilled.
+
 ## Main site storefront release — 2026-12-11
 
 **With the owner's approval, the storefront verified on staging now serves the main site. The assistant service on main was not changed.**

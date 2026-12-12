@@ -29,3 +29,7 @@ Two authorized model calls on 2026-10-08 cost $0.010510 in total, matching the s
 ## Review triggers
 
 Revisit on a price or terms change, a failed evaluation threshold, a data-handling requirement the gateway cannot meet, or a move to real customer data.
+
+## Review 2026-12-12
+
+Triggered by the first paid evaluation (2026-12-11), which missed two thresholds as graded. A second run (case set 2026-12-12.1, $0.151) met every threshold on manual reading once one defect was fixed: the service turned a model refusal into an outage error. Decision: keep the configured provider and model. The owner confirmed the triggers above and chose the shared gateway key; that key has no provider spending limit, so the "capped account" in the context above no longer holds and the service budget ledger is the only cap until the owner sets one.
