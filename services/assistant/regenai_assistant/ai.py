@@ -126,8 +126,22 @@ class AI:
                     Decimal(usage["prompt_tokens"]) * self.settings.input_price_per_million
                     + Decimal(usage["completion_tokens"]) * self.settings.output_price_per_million
                 ) / Decimal(1000000)
-            answer = result["choices"][0]["message"]["content"]
-            if not isinstance(answer, str) or not answer.strip():
+            choice = result["choices"][0]
+            answer = choice["message"].get("content")
+            empty = not isinstance(answer, str) or not answer.strip()
+            if empty and (
+                choice["message"].get("refusal") or choice.get("finish_reason") == "content_filter"
+            ):
+                # The model declined without text. That is a refusal, not an outage: answer with
+                # the maintained refusal. A recommendation still fails closed, because this
+                # text is not the JSON its schema requires.
+                self.store.audit(
+                    scope,
+                    "ai_refused",
+                    {"purpose": purpose, "cost_usd": str(actual) if actual else None},
+                )
+                return str(self.prompts["refused"])
+            if empty:
                 raise ProviderUnavailable("The AI provider returned no answer")
             self.store.audit(
                 scope,
