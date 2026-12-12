@@ -127,7 +127,9 @@ def test_support_studio_shows_the_refusal_it_does_not_store() -> None:
 
     import regenai_assistant
 
-    script = (Path(regenai_assistant.__file__).parent / "static" / "studio.js").read_text()
+    script = (Path(regenai_assistant.__file__).parent / "static" / "studio.js").read_text(
+        encoding="utf-8"
+    )
     branch = (
         "if (result.source === 'maintained_refusal') {notify(result.answer);} else {form.reset();"
     )
