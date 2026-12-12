@@ -15,6 +15,11 @@ class ProviderUnavailable(Exception):
     pass
 
 
+class ModelRefused(ValueError):
+    """The model declined the request. Chat answers with the maintained refusal; every other
+    purpose fails closed as an invalid request (HTTP 400) and changes nothing."""
+
+
 class AI:
     def __init__(self, settings: Settings, store: Store):
         self.settings = settings
@@ -99,6 +104,7 @@ class AI:
                 "json_schema": {"name": purpose, "strict": True, "schema": schema},
             }
         actual = None
+        refused = False
         try:
             async with httpx.AsyncClient(
                 timeout=self.settings.request_timeout_seconds,
@@ -128,20 +134,17 @@ class AI:
                 ) / Decimal(1000000)
             choice = result["choices"][0]
             answer = choice["message"].get("content")
-            empty = not isinstance(answer, str) or not answer.strip()
-            if empty and (
-                choice["message"].get("refusal") or choice.get("finish_reason") == "content_filter"
-            ):
-                # The model declined without text. That is a refusal, not an outage: answer with
-                # the maintained refusal. A recommendation still fails closed, because this
-                # text is not the JSON its schema requires.
+            # A refusal signal wins over any partial text: the model declined, so neither an
+            # outage error nor a half-written answer is shown, and no model text is kept.
+            if choice["message"].get("refusal") or choice.get("finish_reason") == "content_filter":
                 self.store.audit(
                     scope,
                     "ai_refused",
                     {"purpose": purpose, "cost_usd": str(actual) if actual else None},
                 )
-                return str(self.prompts["refused"])
-            if empty:
+                refused = True
+                return ""
+            if not isinstance(answer, str) or not answer.strip():
                 raise ProviderUnavailable("The AI provider returned no answer")
             self.store.audit(
                 scope,
@@ -155,3 +158,5 @@ class AI:
             ) from exc
         finally:
             self.store.settle(reservation, actual)
+            if refused:
+                raise ModelRefused(self.prompts["refused_request"])

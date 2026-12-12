@@ -17,7 +17,7 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import Field
 
-from .ai import AI, ProviderUnavailable
+from .ai import AI, ModelRefused, ProviderUnavailable
 from .config import STATIC, Settings, content, load_settings
 from .integrations import ConnectionError, ConnectionInput, Integrations
 from .mcp import register_mcp
@@ -327,23 +327,28 @@ def create_app(settings: Settings | None = None, run_worker: bool = True) -> Fas
         rules, visitor_text = workflow.model_rulebook(
             workflow.rulebook(scope), current["role"] == "owner"
         )
-        answer = await ai.complete(
-            scope,
-            "chat",
-            {
-                "rulebook": rules,
-                "storefront": content("storefront.json"),
-                "synthetic": current["role"] != "owner",
-                "human_contact": settings.human_contact_url or ai.prompts["human_contact_missing"],
-            },
-            messages=messages,
-            image=value.image,
-            untrusted={
-                "user_preferences": store.get(scope, "memory", "preferences"),
-                "retrieved_web_source": store.get(scope, "web_context", "latest"),
-                "visitor_edited_rulebook_text": visitor_text,
-            },
-        )
+        try:
+            answer = await ai.complete(
+                scope,
+                "chat",
+                {
+                    "rulebook": rules,
+                    "storefront": content("storefront.json"),
+                    "synthetic": current["role"] != "owner",
+                    "human_contact": settings.human_contact_url
+                    or ai.prompts["human_contact_missing"],
+                },
+                messages=messages,
+                image=value.image,
+                untrusted={
+                    "user_preferences": store.get(scope, "memory", "preferences"),
+                    "retrieved_web_source": store.get(scope, "web_context", "latest"),
+                    "visitor_edited_rulebook_text": visitor_text,
+                },
+            )
+        except ModelRefused:
+            # Keep neither turn: a refused message replayed as history keeps the model refusing.
+            return {"answer": ai.prompts["refused"], "source": "maintained_refusal"}
         store.put(
             scope,
             "message",
