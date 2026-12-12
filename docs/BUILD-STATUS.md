@@ -18,7 +18,7 @@
 - Before the release, a read-only check found that the main site is served by the October assistant release (a storefront and the assistant side by side), not by the older storefront the plan named. Every recorded file, settings file, routing file, image and session key of that release matched its record, so the release went ahead against the real target.
 - Only the storefront container was replaced, with the exact image tested on staging and unchanged settings. The assistant, its data, the routing and staging were checked before and after and did not change. All 146 uploaded files match the package.
 - On the public site, pages load, the two Shopify relay paths that phase 3 closed now answer 404 (before: 400 and 500), the closed cart still refuses orders, sign-in pages answer 404 because sign-in is off on main, and every internal link on the home and help pages works. A real browser loaded the six Shopify products and opened the assistant panel without errors.
-- Not on main yet: the phase 5 assistant fixes and the storefront's "Contact a person" link. The rollback command exists but has not been drilled.
+- Not on main yet: the phase 5 assistant fixes and the storefront's "Contact a person" link. The rollback command exists but has not been drilled. (Both reached main on 2026-12-12; see above.)
 
 ## Phase 5 — support assistant completion — closed 2026-12-11
 
@@ -65,7 +65,7 @@ Limits:
 - The offline evaluation does not call a model; the paid run above covers the real model once. A chat reply is shown as the model wrote it.
 - The independent review first returned *changes required*: the storefront link ignored the configured route, one threshold could still pass with a case deleted, and two injection checks could not fail. These were fixed; the recheck verdict is recorded in the phase notes.
 - The paid run above used the new request layout. It was a single run, so variation between runs is not measured.
-- The inbox permission is in Google's Testing mode and expires about 2026-12-18. The deployed assistant's inbox connection was not updated.
+- The inbox permission is in Google's Testing mode and expires about 2026-12-18. The deployed assistant's inbox connection was not updated. (Renewed and stored on main on 2026-12-12; it now expires about 2026-12-19.)
 - An email imported from the inbox always goes to human review, because nothing classifies its reason. The proof will file the ticket by hand.
 - The setting that asks providers not to collect data is a routing filter, not zero retention, and the company that runs the model is not pinned.
 

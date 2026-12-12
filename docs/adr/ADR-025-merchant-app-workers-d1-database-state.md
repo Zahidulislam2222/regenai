@@ -1,6 +1,6 @@
 # ADR-025 — Merchant app stays on Workers and D1, with database-backed OAuth state
 
-**Status:** Accepted for local development; remote release not done (written 2026-12-11)
+**Status:** Accepted for local development; remote release not done (written 2026-12-11); review triggers confirmed by the owner 2026-12-12
 **Supersedes:** the one-time OAuth state and token-storage clauses of ADR-021
 
 ## Context

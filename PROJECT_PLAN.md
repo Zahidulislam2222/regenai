@@ -476,7 +476,7 @@ Nothing in this table has been requested or verified yet. Items the owner cannot
 
 | # | Owner action | Unblocks | How it will be verified | If not done |
 |---|---|---|---|---|
-| O1 | Re-consent the Gmail connection through the existing client; decide whether to move Google consent out of Testing (any verification cost is unknown and needs a cost check first) | Inbox reads, reply test | Token refresh and one label read | Inbox features stay off; assistant runs on chat only |
+| O1 | Re-consent the Gmail connection through the existing client; decide whether to move Google consent out of Testing (any verification cost is unknown and needs a cost check first) | Inbox reads, reply test | Token refresh and one label read | Inbox features stay off; assistant runs on chat only. Status 2026-12-12: re-consented and stored on main (expires about 2026-12-19); owner chose to publish, but publishing is Blocked until a privacy policy page exists on the shared hub domain |
 | O2 | Create a Cloudflare API token that can read and edit D1, and can read billing | B2 remote isolation and migrations | Native D1 list returns the databases | B2 stays local-only |
 | O3 | Receive and enter the one-time code for a buyer login on staging | B1 account flow | Login, order history view and logout on staging | Account stays closed on main |
 | O4 | Approve creating one development-store test order through the test gateway (no charge) | B1 checkout, later refund test | Order appears in Shopify Admin readback | Checkout and refund remain unverified |

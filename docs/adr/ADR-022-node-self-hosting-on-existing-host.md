@@ -1,6 +1,6 @@
 # ADR-022 — Hydrogen storefront runs as a Node container on the existing host
 
-**Status:** Accepted (written 2026-12-11 to record a decision implemented 2026-10-03)
+**Status:** Accepted (written 2026-12-11 to record a decision implemented 2026-10-03); review triggers confirmed by the owner 2026-12-12
 **Supersedes:** the hosting clauses of ADR-004 and ADR-011
 
 ## Context

@@ -1,6 +1,6 @@
 # ADR-023 — Support assistant is a separate Python service with SQLite
 
-**Status:** Accepted (written 2026-12-11 to record a decision implemented 2026-10-08)
+**Status:** Accepted (written 2026-12-11 to record a decision implemented 2026-10-08); review triggers confirmed by the owner 2026-12-12
 **Supersedes:** —
 
 ## Context

@@ -1,6 +1,6 @@
 # ADR-024 — Model access through one configured provider endpoint
 
-**Status:** Accepted (written 2026-12-11 to record a decision implemented 2026-10-08)
+**Status:** Accepted (written 2026-12-11 to record a decision implemented 2026-10-08); review triggers confirmed by the owner 2026-12-12
 **Supersedes:** —
 
 ## Context
