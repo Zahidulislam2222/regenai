@@ -187,7 +187,7 @@ $('#chat-form').addEventListener('submit', (event) => {
     const payload = {message:$('#chat-message').value}; const file=$('#chat-image').files[0];
     if (file) {if (file.size > config.image_max_bytes) throw new Error(ui.text_47); payload.image=await readImage(file);}
     const speak=$('#speak-replies').checked; const language=$('#voice-language').value;
-    const result=await api('chat','POST',payload); latestReply=result.answer; form.reset(); $('#speak-replies').checked=speak; $('#voice-language').value=language; $('#attachment-name').textContent=''; await refresh();
+    const result=await api('chat','POST',payload); latestReply=result.answer; if (result.source === 'maintained_refusal') {notify(result.answer);} else {form.reset(); $('#speak-replies').checked=speak; $('#voice-language').value=language; $('#attachment-name').textContent=''; await refresh();}
     if (speak && 'speechSynthesis' in window) {window.speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(latestReply);utterance.lang=language;window.speechSynthesis.speak(utterance);}
   });
 });

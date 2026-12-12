@@ -118,3 +118,17 @@ def test_refused_policy_draft_fails_closed(session: TestClient, monkeypatch) -> 
     with session.app.state.store.db() as db:
         drafts = db.execute("SELECT COUNT(*) FROM records WHERE kind = 'rulebook_draft'").fetchone()
     require(drafts[0] == 0, "no draft stored")
+
+
+def test_support_studio_shows_the_refusal_it_does_not_store() -> None:
+    # Studio redraws chat from stored messages; a refused turn is not stored, so the page must
+    # show the answer itself and keep the visitor's text instead of clearing the form.
+    from pathlib import Path
+
+    import regenai_assistant
+
+    script = (Path(regenai_assistant.__file__).parent / "static" / "studio.js").read_text()
+    branch = (
+        "if (result.source === 'maintained_refusal') {notify(result.answer);} else {form.reset();"
+    )
+    require(branch in script, "studio.js shows a maintained refusal and keeps the message")
