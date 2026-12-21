@@ -23,9 +23,10 @@
     "codegen": "node scripts/run-storefront.mjs codegen",
     "lint": "npm --workspaces --if-present run lint",
     "typecheck": "npm --workspaces --if-present run typecheck",
-    "test": "npm --workspaces --if-present run test && npm run test:catalog-seed && npm run test:build-context && npm run test:demo-copy",
+    "test": "npm --workspaces --if-present run test && npm run test:catalog-seed && npm run test:build-context && npm run test:lockfile && npm run test:demo-copy",
     "test:catalog-seed": "node --test scripts/catalog-seed/plan.test.mjs scripts/catalog-seed/publish.test.mjs",
     "test:build-context": "node --test scripts/prepare-hydrogen-context.test.mjs",
+    "test:lockfile": "node --test scripts/lockfile-integrity.test.mjs",
     "test:demo-copy": "node --test scripts/compliance-lint.test.mjs && node scripts/compliance-lint.mjs",
     "storefront": "node scripts/run-storefront.mjs",
     "ui": "npm --workspace packages/ui run",
@@ -41,16 +42,23 @@
     "lightningcss-linux-x64-gnu": "1.32.0"
   },
   "devDependencies": {
-    "typescript": "^5.6.3"
+    "happy-dom": "^21.0.4",
+    "typescript": "^5.6.3",
+    "vite": "^6.4.6"
   },
   "overrides": {
     "miniflare": {
-      "sharp": "0.35.5"
+      "sharp": "0.35.5",
+      "undici": "7.30.5",
+      "ws": "8.23.4"
     },
     "source-map-js": "1.2.2",
     "shell-quote": "1.11.0",
     "@react-router/fs-routes": {
       "brace-expansion": "2.1.7"
+    },
+    "@graphql-codegen/plugin-helpers": {
+      "lodash": "4.18.1"
     }
   },
   "volta": {
