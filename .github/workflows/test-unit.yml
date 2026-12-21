@@ -26,6 +26,9 @@ jobs:
       - name: Install deps
         run: npm ci
 
+      - name: No known advisory in shipped packages
+        run: npm audit --omit=dev --audit-level=low
+
       - name: Complete JavaScript suite
         run: npm test
 

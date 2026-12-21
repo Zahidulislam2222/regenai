@@ -28,7 +28,8 @@ COPY package.json package-lock.json ./
 COPY packages/app/package.json ./packages/app/package.json
 COPY packages/storefront/package.json ./packages/storefront/package.json
 COPY packages/ui/package.json ./packages/ui/package.json
-RUN npm ci --workspace=storefront --include-workspace-root=false --omit=dev --ignore-scripts --no-audit --no-fund && npm cache clean --force
+# Optional packages here are test and Cloudflare tools reached through peer dependencies.
+RUN npm ci --workspace=storefront --include-workspace-root=false --omit=dev --omit=optional --ignore-scripts --no-audit --no-fund && npm cache clean --force
 
 COPY --from=builder /app/packages/storefront/dist ./packages/storefront/dist
 COPY --from=builder /app/packages/storefront/app/lib ./packages/storefront/app/lib
