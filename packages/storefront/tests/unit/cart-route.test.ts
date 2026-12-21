@@ -36,10 +36,12 @@ function context(carts: unknown[], enabled = true, storedCartId: string | null =
   return {
     settings: {
       sandboxCheckoutEnabled: enabled,
-      sandboxCart: {maxLineQuantity: 4, maxTotalQuantity: 5, maxLines: 2},
+      sandboxCart: {maxLineQuantity: 4, maxTotalQuantity: 5, maxLines: 2, maxNoteLength: 20},
+      customerAccount: {enabled: false},
       catalog: {}, checkoutDomain: 'checkout.example.test', secureCookies: true,
     },
     storefront: {query: vi.fn()},
+    customerAccount: {isLoggedIn: vi.fn().mockResolvedValue(false)},
     cart: {
       get,
       getCartId: vi.fn(() => storedCartId ?? undefined),
@@ -47,6 +49,8 @@ function context(carts: unknown[], enabled = true, storedCartId: string | null =
       addLines: vi.fn().mockResolvedValue(written),
       updateLines: vi.fn().mockResolvedValue(written),
       removeLines: vi.fn().mockResolvedValue(written),
+      updateNote: vi.fn().mockResolvedValue(written),
+      updateBuyerIdentity: vi.fn().mockResolvedValue(written),
       setCartId: vi.fn(() => new Headers({'Set-Cookie': 'cart=c1'})),
     },
   };
@@ -251,5 +255,65 @@ describe('sandbox cart route', () => {
       expect(unconfirmed.cart.updateLines).not.toHaveBeenCalled();
       expect(unconfirmed.cart.removeLines).not.toHaveBeenCalled();
     }
+  });
+});
+
+describe('cart and customer', () => {
+  beforeEach(() => vi.clearAllMocks());
+  const guest = cartOf(line('l1', 1));
+  const linked = {...guest, buyerIdentity: {customer: {id: 'gid://shopify/Customer/1'}}};
+  const signedIn = (carts: unknown[]) => {
+    const value = context(carts);
+    value.settings.customerAccount.enabled = true;
+    value.customerAccount.isLoggedIn.mockResolvedValue(true);
+    return value;
+  };
+
+  it('links a cart that was started before sign-in, once', async () => {
+    const first = signedIn([guest, linked]);
+    await loader({context: first} as never);
+    expect(first.cart.updateBuyerIdentity).toHaveBeenCalledExactlyOnceWith({});
+    const again = signedIn([linked]);
+    await loader({context: again} as never);
+    expect(again.cart.updateBuyerIdentity).not.toHaveBeenCalled();
+  });
+
+  it('leaves the cart of a signed-out visitor alone', async () => {
+    const visitor = signedIn([guest]);
+    visitor.customerAccount.isLoggedIn.mockResolvedValue(false);
+    await loader({context: visitor} as never);
+    expect(visitor.cart.updateBuyerIdentity).not.toHaveBeenCalled();
+  });
+
+  it('still shows the cart when linking fails', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    for (const outcome of [() => Promise.reject(new Error('token secret')),
+      () => Promise.resolve({userErrors: [{message: 'no'}]})]) {
+      const failing = signedIn([guest]);
+      failing.cart.updateBuyerIdentity.mockImplementation(outcome);
+      expect(await loader({context: failing} as never)).toMatchObject({cart: {id: guest.id}, notice: null});
+    }
+    expect(log.mock.calls).toEqual([['[regenai] storefront.cart_link_failed'], ['[regenai] storefront.cart_link_failed']]);
+    log.mockRestore();
+  });
+});
+
+describe('gift note', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it('stores a cleaned note on an existing cart', async () => {
+    const value = context([cartOf(line('l1', 1))]);
+    await action({request: post('NoteUpdate', {note: '  Happy\r\nbirthday\u0007 '}), context: value} as never);
+    expect(value.cart.updateNote).toHaveBeenCalledWith('Happy\nbirthday');
+  });
+
+  it('refuses a long note, a wrong type and a missing cart', async () => {
+    for (const note of ['x'.repeat(21), 7]) {
+      const value = context([cartOf(line('l1', 1))]);
+      expect((await thrown(action({request: post('NoteUpdate', {note}), context: value} as never))).status).toBe(400);
+      expect(value.cart.updateNote).not.toHaveBeenCalled();
+    }
+    const none = context([null], true, null);
+    expect((await thrown(action({request: post('NoteUpdate', {note: 'Hi'}), context: none} as never))).status).toBe(409);
   });
 });

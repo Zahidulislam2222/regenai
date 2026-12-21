@@ -1,5 +1,6 @@
 import {createHash} from 'node:crypto';
 import seedConfig from '../../../../scripts/catalog-seed/seed-config.json';
+import rules from '~/content/recommendation-rules.json';
 import {products} from '~/content/recovery';
 import type {ShopifyCatalogProduct} from './shopify-catalog.server';
 
@@ -37,14 +38,39 @@ export function getConceptEditorial(
   };
 }
 
-export function selectRelatedConcepts<T extends Pick<ShopifyCatalogProduct, 'id' | 'handle' | 'name' | 'description'>>(
-  product: T,
+type Candidate = Pick<ShopifyCatalogProduct, 'id' | 'handle' | 'name' | 'description' | 'complete' | 'availableForSale'>;
+export type Recommendation<T> = {product: T; reason: string};
+
+/**
+ * Same category first, then the one the maintained rules name for it.
+ * Only maintained product facts decide: the same page gives everyone the same
+ * answer. Unavailable, incomplete, unrecognised and excluded products never appear,
+ * and an empty list is returned instead of an unrelated filler.
+ */
+export function recommendConcepts<T extends Candidate>(
+  product: Candidate,
   candidates: T[],
-): T[] {
+  excludedIds: ReadonlySet<string> = new Set(),
+): Recommendation<T>[] {
   const category = getConceptEditorial(product)?.category;
   if (!category) return [];
-  return candidates.filter((item) => item.id !== product.id &&
-    getConceptEditorial(item)?.category === category);
+  const other = (rules.otherCategory as Record<string, string | undefined>)[category];
+  const steps = [
+    {category, reason: rules.sameCategoryReason.replace('{category}', category)},
+    ...(other ? [{category: other, reason: rules.otherCategoryReason.replace('{category}', other)}] : []),
+  ];
+  const seen = new Set([product.id, ...excludedIds]);
+  const picked: Recommendation<T>[] = [];
+  for (const step of steps) {
+    for (const item of [...candidates].sort((a, b) => a.handle < b.handle ? -1 : 1)) {
+      if (picked.length >= rules.limit) return picked;
+      if (seen.has(item.id) || !item.complete || !item.availableForSale ||
+        getConceptEditorial(item)?.category !== step.category) continue;
+      seen.add(item.id);
+      picked.push({product: item, reason: step.reason});
+    }
+  }
+  return picked;
 }
 
 export function selectDesignCategoryProducts<T extends Pick<ShopifyCatalogProduct, 'handle' | 'name' | 'description'>>(

@@ -1,5 +1,6 @@
 import {Form, Link, useLoaderData, type MetaFunction} from 'react-router';
 import type {Route} from './+types/index';
+import {AccountNav} from '~/features/recovery/AccountNav';
 import {editorial} from '~/content/recovery-editorial';
 import {CUSTOMER_ORDERS_QUERY} from '~/graphql/customer-account/CustomerOrdersQuery';
 import {
@@ -68,6 +69,7 @@ export default function AccountRoute() {
       <h1 id="account-title" className="mt-4 text-4xl font-semibold">Account</h1>
       {isLoggedIn ? (
         <>
+          <AccountNav />
           <p className="mt-5">You are signed in to the RegenAI development store.</p>
           {orders && <OrderList orders={orders} />}
           <Form method="post" action="/account/logout" className="mt-8">

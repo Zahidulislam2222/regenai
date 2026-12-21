@@ -17,7 +17,7 @@ const cart = {
 
 function show(props: Partial<Parameters<typeof ShopifySandboxCartView>[0]>) {
   const Stub = createRoutesStub([{path: '/cart', Component: () => <ShopifySandboxCartView
-    cart={cart as never} checkoutUrl={null} maxLineQuantity={4} maxTotalQuantity={12} {...props} />}]);
+    cart={cart as never} checkoutUrl={null} maxLineQuantity={4} maxTotalQuantity={12} maxNoteLength={250} {...props} />}]);
   return render(<Stub initialEntries={['/cart']} />);
 }
 

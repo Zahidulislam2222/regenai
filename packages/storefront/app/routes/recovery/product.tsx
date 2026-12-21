@@ -4,7 +4,7 @@ import {ProductDetailView} from '~/features/recovery/Experience';
 import {useRecoveryRouteMotion} from '~/features/recovery/route-motion';
 import {RecoveryRouteErrorBoundary} from './error';
 import {getShopifyProduct, listShopifyProducts} from '~/lib/shopify-catalog.server';
-import {getConceptEditorial, selectRelatedConcepts} from '~/lib/concept-editorial.server';
+import {getConceptEditorial, recommendConcepts, type Recommendation} from '~/lib/concept-editorial.server';
 import type {ShopifyCatalogProduct} from '~/lib/shopify-catalog.server';
 import {ShopifyProductView} from '~/features/recovery/ShopifyCatalogViews';
 import type {Route} from './+types/product';
@@ -24,13 +24,13 @@ export async function loader({params, context}: Route.LoaderArgs) {
       throw new Response('Product temporarily unavailable', {status: 503});
     }
     if (!product) throw new Response(null, {status: 404});
-    let related: ShopifyCatalogProduct[] = [];
+    let related: Recommendation<ShopifyCatalogProduct>[] = [];
     try {
       const products = await listShopifyProducts(
         (document, options) => context.storefront.query(document, options),
         context.settings.catalog,
       );
-      related = selectRelatedConcepts(product, products);
+      related = recommendConcepts(product, products);
     } catch {
       // Related concepts are optional; a catalog page failure must not hide this valid product.
     }

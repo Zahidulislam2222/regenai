@@ -1,0 +1,71 @@
+{
+  "navigation": {
+    "label": "Account pages",
+    "overview": "Orders",
+    "addresses": "Addresses",
+    "data": "Your data"
+  },
+  "addresses": {
+    "title": "Addresses",
+    "intro": "Saved addresses belong to your development-store account and can be offered at test checkout.",
+    "empty": "No address is saved yet.",
+    "unavailable": "Addresses are unavailable right now. Nothing was changed.",
+    "truncated": "Only the first addresses are listed here.",
+    "defaultBadge": "Default address",
+    "addHeading": "Add an address",
+    "editHeading": "Edit address",
+    "save": "Save address",
+    "cancel": "Cancel",
+    "edit": "Edit",
+    "makeDefault": "Make default",
+    "remove": "Delete",
+    "removeConfirm": "Delete this address",
+    "removeWarning": "A deleted address cannot be restored.",
+    "required": "Fields marked with an asterisk are required.",
+    "errorHeading": "The address was not saved",
+    "notices": {
+      "created": "Address saved.",
+      "updated": "Address updated.",
+      "deleted": "Address deleted.",
+      "default": "Default address changed."
+    },
+    "failed": "Shopify did not accept this change. Check the address and try again.",
+    "fields": {
+      "firstName": {"label": "First name", "autoComplete": "given-name", "maxLength": 100, "required": true},
+      "lastName": {"label": "Last name", "autoComplete": "family-name", "maxLength": 100, "required": true},
+      "company": {"label": "Company", "autoComplete": "organization", "maxLength": 100, "required": false},
+      "address1": {"label": "Address", "autoComplete": "address-line1", "maxLength": 200, "required": true},
+      "address2": {"label": "Apartment, suite or floor", "autoComplete": "address-line2", "maxLength": 200, "required": false},
+      "city": {"label": "City", "autoComplete": "address-level2", "maxLength": 100, "required": true},
+      "territoryCode": {"label": "Country code", "autoComplete": "country", "maxLength": 2, "required": true, "hint": "Two letters, for example US or GB.", "pattern": "[A-Za-z]{2}"},
+      "zoneCode": {"label": "State or province code", "autoComplete": "address-level1", "maxLength": 6, "required": false, "hint": "Needed in some countries, for example CA for California.", "pattern": "[A-Za-z0-9-]{1,6}"},
+      "zip": {"label": "Postal code", "autoComplete": "postal-code", "maxLength": 20, "required": false},
+      "phoneNumber": {"label": "Phone", "autoComplete": "tel", "maxLength": 20, "required": false, "hint": "International format, for example +12025550123.", "pattern": "\\+[0-9]{7,15}"}
+    },
+    "errors": {
+      "required": "is required.",
+      "tooLong": "is too long.",
+      "format": "is not in the expected format."
+    }
+  },
+  "data": {
+    "title": "Your data",
+    "exportHeading": "Download a copy",
+    "exportBody": "The file contains your profile, saved addresses and test orders as Shopify returns them to this site. It is created when you ask for it and is not kept on our server.",
+    "exportAction": "Download my data (JSON)",
+    "exportTruncated": "This account has more records than one download includes.",
+    "exportUnavailable": "Your data could not be collected right now. Try again later.",
+    "deleteHeading": "Ask for deletion",
+    "deleteBody": "This site cannot delete a Shopify account by itself. Send a deletion request through the contact page and use the email address of this account. A person has to confirm it before Shopify erases the data, and some order records may have to be kept by law.",
+    "deleteAction": "Go to the contact page",
+    "browserHeading": "Data in this browser",
+    "browserBody": "Signing out ends the session and clears the cart reference on this device."
+  },
+  "giftNote": {
+    "heading": "Gift note",
+    "label": "Message for the recipient",
+    "hint": "Up to {limit} characters. Do not include personal or payment details.",
+    "save": "Save note",
+    "saved": "Saved with this cart."
+  }
+}

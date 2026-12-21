@@ -6,7 +6,7 @@ import {getDesignCategoryHandle, site} from '~/content/recovery';
 import {ui} from '~/content/recovery-ui';
 import {editorial} from '~/content/recovery-editorial';
 import {CategoryExplore, HomeQuestions, JournalFeature} from './Editorial';
-import type {ConceptEditorial} from '~/lib/concept-editorial.server';
+import type {ConceptEditorial, Recommendation} from '~/lib/concept-editorial.server';
 import type {CatalogVariant, ShopifyCatalogProduct} from '~/lib/shopify-catalog.server';
 import {Inspection, LabFilm, ProductVisual} from './Experience';
 import {Mark} from './RecoveryShell';
@@ -282,7 +282,7 @@ export function ShopifyFinderView({products}: {products: ShopifyCatalogProduct[]
 export function ShopifyProductView({product, concept, related, sandboxCartEnabled}: {
   product: ShopifyCatalogProduct;
   concept: ConceptEditorial | null;
-  related: ShopifyCatalogProduct[];
+  related: Recommendation<ShopifyCatalogProduct>[];
   sandboxCartEnabled: boolean;
 }) {
   const [selectedId, setSelectedId] = useState(product.variants[0]?.id);
@@ -356,8 +356,9 @@ export function ShopifyProductView({product, concept, related, sandboxCartEnable
           <h2>{editorial.ui.shopifyRelatedTitle}</h2>
           <Link to="/collections/all" className="text-link">The collection <ArrowUpRight size={18} /></Link>
         </div>
-        <div className="product-grid shopify-related-grid">{related.map((item, index) =>
-          <ProductCard key={item.id} product={item} index={index} />)}</div>
+        <div className="product-grid shopify-related-grid">{related.map(({product: item, reason}, index) => (
+          <div key={item.id}><ProductCard product={item} index={index} />
+            <p className="shopify-related-reason">{reason}</p></div>))}</div>
       </>}
     </section>
   );

@@ -1,4 +1,4 @@
-import {CartForm} from '@shopify/hydrogen';
+import {CartForm, type CartReturn} from '@shopify/hydrogen';
 import {data, redirect, useLoaderData, type MetaFunction} from 'react-router';
 import type {Route} from './+types/cart';
 import {CartView} from '~/features/recovery/Experience';
@@ -7,11 +7,14 @@ import {listShopifyProducts} from '~/lib/shopify-catalog.server';
 import {
   expiredSandboxCartCookie,
   inspectSandboxCart,
+  sandboxCartNeedsCustomer,
   validateSandboxAdd,
+  validateSandboxNote,
   validateSandboxRemove,
   validateSandboxUpdate,
   validatedSandboxCheckoutUrl,
 } from '~/lib/sandbox-cart.server';
+import {logSafeError} from '~/lib/safe-logger.server';
 
 export type SandboxCartNotice = 'reset' | 'foreign' | 'over-limit' | null;
 
@@ -20,11 +23,32 @@ export const meta: MetaFunction = () => [
   {name: 'robots', content: 'noindex, nofollow'},
 ];
 
+/**
+ * Links a cart that was started before sign-in to the signed-in customer. The
+ * cart stays usable when Shopify refuses, so a failure is only logged.
+ */
+async function withCustomer(context: Route.LoaderArgs['context'], cart: CartReturn | null): Promise<CartReturn | null> {
+  if (!cart?.id || !context.settings.customerAccount.enabled || !sandboxCartNeedsCustomer(cart)) return cart;
+  try {
+    if (!(await context.customerAccount.isLoggedIn())) return cart;
+    // Hydrogen adds the signed-in customer's token to every buyer identity it sends.
+    const result = await context.cart.updateBuyerIdentity({});
+    if (result.errors?.length || result.userErrors?.length) {
+      logSafeError('cartLinkFailed');
+      return cart;
+    }
+    return await context.cart.get() ?? cart;
+  } catch {
+    logSafeError('cartLinkFailed');
+    return cart;
+  }
+}
+
 export async function loader({context}: Route.LoaderArgs) {
   if (!context.settings.sandboxCheckoutEnabled) return {enabled: false as const};
   const limits = context.settings.sandboxCart;
   const storedCartId = context.cart.getCartId();
-  const cart = await context.cart.get();
+  const cart = await withCustomer(context, await context.cart.get());
   const products = await listShopifyProducts(
     (document, options) => context.storefront.query(document, options), context.settings.catalog);
   const state = inspectSandboxCart(cart, products, limits);
@@ -32,6 +56,7 @@ export async function loader({context}: Route.LoaderArgs) {
     enabled: true as const,
     maxLineQuantity: limits.maxLineQuantity,
     maxTotalQuantity: limits.maxTotalQuantity,
+    maxNoteLength: limits.maxNoteLength,
   };
   const empty = {...shared, cart: null, checkoutUrl: null, foreignLineIds: [] as string[]};
   const forgetCart = {headers: {'Set-Cookie': expiredSandboxCartCookie(context.settings.secureCookies)}};
@@ -82,7 +107,7 @@ export async function action({request, context}: Route.ActionArgs) {
     throw new Response('Invalid cart request.', {status: 400});
   }
   if (intent !== CartForm.ACTIONS.LinesAdd && intent !== CartForm.ACTIONS.LinesUpdate &&
-      intent !== CartForm.ACTIONS.LinesRemove) {
+      intent !== CartForm.ACTIONS.LinesRemove && intent !== CartForm.ACTIONS.NoteUpdate) {
     throw new Response('Unsupported sandbox cart action.', {status: 400});
   }
   const storedCartId = context.cart.getCartId();
@@ -145,6 +170,15 @@ export async function action({request, context}: Route.ActionArgs) {
     if (previous && lines[0].quantity > previous.quantity) {
       revert = (cartId) => context.cart.updateLines([{id: previous.id, quantity: previous.quantity}], {cartId});
     }
+  } else if (intent === CartForm.ACTIONS.NoteUpdate) {
+    if (!current) throw new Response('There is no cart to add a note to.', {status: 409});
+    let note: string;
+    try {
+      note = validateSandboxNote(inputs.note, limits.maxNoteLength);
+    } catch {
+      throw new Response('Invalid gift note.', {status: 400});
+    }
+    result = await context.cart.updateNote(note);
   } else {
     let lineIds;
     try {
@@ -191,6 +225,6 @@ export async function action({request, context}: Route.ActionArgs) {
 export default function CartRoute() {
   const result = useLoaderData<typeof loader>();
   return result.enabled ? <ShopifySandboxCartView cart={result.cart} checkoutUrl={result.checkoutUrl}
-    maxLineQuantity={result.maxLineQuantity} maxTotalQuantity={result.maxTotalQuantity}
+    maxLineQuantity={result.maxLineQuantity} maxTotalQuantity={result.maxTotalQuantity} maxNoteLength={result.maxNoteLength}
     notice={result.notice} foreignLineIds={result.foreignLineIds} /> : <CartView />;
 }

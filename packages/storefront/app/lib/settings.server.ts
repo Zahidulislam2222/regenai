@@ -6,7 +6,7 @@ export type StorefrontSettings = {
   catalogSource: 'fixture' | 'shopify';
   sandboxCheckoutEnabled: boolean;
   catalog: {pageSize: number; maxPages: number; variantLimit: number; imageLimit: number; imageMaxWidth: number};
-  sandboxCart: {maxLineQuantity: number; maxTotalQuantity: number; maxLines: number};
+  sandboxCart: {maxLineQuantity: number; maxTotalQuantity: number; maxLines: number; maxNoteLength: number};
   canonicalOrigin: string;
   secureCookies: boolean;
   shopDomain: string;
@@ -54,19 +54,15 @@ export type StorefrontSettings = {
   };
 };
 
+type AccountLimits = {
+  apiVersion: string;
+  orderListSize: number;
+  addressListSize: number;
+  dataExport: {pageSize: number; maxPages: number};
+};
 export type CustomerAccountSettings =
-  | {
-      enabled: true;
-      apiVersion: string;
-      orderListSize: number;
-      clientId: string;
-      shopId: string;
-    }
-  | {
-      enabled: false;
-      orderListSize: number;
-      apiVersion: string;
-    };
+  | (AccountLimits & {enabled: true; clientId: string; shopId: string})
+  | (AccountLimits & {enabled: false});
 
 type SettingsInput = Pick<HydrogenEnv, 'PUBLIC_STOREFRONT_API_TOKEN' | 'PUBLIC_STORE_DOMAIN' | 'PUBLIC_STOREFRONT_ID' | 'PUBLIC_CHECKOUT_DOMAIN' | 'SESSION_SECRET'> &
   Partial<Pick<HydrogenEnv, 'PRIVATE_STOREFRONT_API_TOKEN' | 'PUBLIC_CUSTOMER_ACCOUNT_API_CLIENT_ID' | 'SHOP_ID' | 'PUBLIC_CUSTOMER_ACCOUNT_API_URL'>> & {
@@ -86,6 +82,10 @@ type SettingsInput = Pick<HydrogenEnv, 'PUBLIC_STOREFRONT_API_TOKEN' | 'PUBLIC_S
   CUSTOMER_ACCOUNT_ENABLED?: string;
   CUSTOMER_ACCOUNT_API_VERSION?: string;
   CUSTOMER_ACCOUNT_ORDER_LIST_SIZE?: string;
+  CUSTOMER_ACCOUNT_ADDRESS_LIST_SIZE?: string;
+  CUSTOMER_ACCOUNT_EXPORT_PAGE_SIZE?: string;
+  CUSTOMER_ACCOUNT_EXPORT_MAX_PAGES?: string;
+  SANDBOX_CART_NOTE_MAX_LENGTH?: string;
   HEADER_MENU_HANDLE?: string;
   FOOTER_MENU_HANDLE?: string;
   HYDROGEN_CACHE_NAMESPACE?: string;
@@ -126,6 +126,8 @@ const storefrontEnvironmentKeys: readonly (keyof SettingsInput)[] = [
   'SANDBOX_CART_MAX_LINE_QUANTITY', 'SANDBOX_CART_MAX_TOTAL_QUANTITY', 'SANDBOX_CART_MAX_LINES',
   'PUBLIC_CANONICAL_ORIGIN', 'STOREFRONT_API_VERSION',
   'CUSTOMER_ACCOUNT_ENABLED', 'CUSTOMER_ACCOUNT_API_VERSION', 'CUSTOMER_ACCOUNT_ORDER_LIST_SIZE',
+  'CUSTOMER_ACCOUNT_ADDRESS_LIST_SIZE', 'CUSTOMER_ACCOUNT_EXPORT_PAGE_SIZE', 'CUSTOMER_ACCOUNT_EXPORT_MAX_PAGES',
+  'SANDBOX_CART_NOTE_MAX_LENGTH',
   'HEADER_MENU_HANDLE',
   'FOOTER_MENU_HANDLE', 'HYDROGEN_CACHE_NAMESPACE', 'SESSION_COOKIE_NAME',
   'SESSION_COOKIE_MAX_AGE_SECONDS', 'ANALYTICS_ENABLED', 'SENTRY_ENABLED',
@@ -335,6 +337,18 @@ export function loadStorefrontSettings(input: SettingsInput): StorefrontSettings
   const accountEnabled = flag(input, 'CUSTOMER_ACCOUNT_ENABLED', false);
   const orderListSize = boundedInteger(
     input.CUSTOMER_ACCOUNT_ORDER_LIST_SIZE, 'CUSTOMER_ACCOUNT_ORDER_LIST_SIZE', 10, 1, 50);
+  const accountLimits = {
+    apiVersion: accountApiVersion,
+    orderListSize,
+    addressListSize: boundedInteger(
+      input.CUSTOMER_ACCOUNT_ADDRESS_LIST_SIZE, 'CUSTOMER_ACCOUNT_ADDRESS_LIST_SIZE', 20, 1, 100),
+    dataExport: {
+      pageSize: boundedInteger(
+        input.CUSTOMER_ACCOUNT_EXPORT_PAGE_SIZE, 'CUSTOMER_ACCOUNT_EXPORT_PAGE_SIZE', 25, 1, 50),
+      maxPages: boundedInteger(
+        input.CUSTOMER_ACCOUNT_EXPORT_MAX_PAGES, 'CUSTOMER_ACCOUNT_EXPORT_MAX_PAGES', 10, 1, 40),
+    },
+  };
   if (accountEnabled && origin.protocol !== 'https:') {
     invalid('CUSTOMER_ACCOUNT_ENABLED');
   }
@@ -346,9 +360,9 @@ export function loadStorefrontSettings(input: SettingsInput): StorefrontSettings
         }
         const shopId = required(input, 'SHOP_ID');
         if (!/^[a-zA-Z0-9_-]{1,128}$/.test(shopId)) invalid('SHOP_ID');
-        return {enabled: true, apiVersion: accountApiVersion, orderListSize, clientId, shopId};
+        return {enabled: true, ...accountLimits, clientId, shopId};
       })()
-    : {enabled: false, apiVersion: accountApiVersion, orderListSize};
+    : {enabled: false, ...accountLimits};
 
   const analyticsEnabled = flag(input, 'ANALYTICS_ENABLED', false);
   const sentryEnabled = flag(input, 'SENTRY_ENABLED', false);
@@ -418,6 +432,7 @@ export function loadStorefrontSettings(input: SettingsInput): StorefrontSettings
       maxLineQuantity: boundedInteger(input.SANDBOX_CART_MAX_LINE_QUANTITY, 'SANDBOX_CART_MAX_LINE_QUANTITY', 4, 1, 20),
       maxTotalQuantity: boundedInteger(input.SANDBOX_CART_MAX_TOTAL_QUANTITY, 'SANDBOX_CART_MAX_TOTAL_QUANTITY', 12, 1, 100),
       maxLines: boundedInteger(input.SANDBOX_CART_MAX_LINES, 'SANDBOX_CART_MAX_LINES', 6, 1, 50),
+      maxNoteLength: boundedInteger(input.SANDBOX_CART_NOTE_MAX_LENGTH, 'SANDBOX_CART_NOTE_MAX_LENGTH', 250, 1, 1000),
     },
     canonicalOrigin: origin.origin,
     secureCookies: secure,

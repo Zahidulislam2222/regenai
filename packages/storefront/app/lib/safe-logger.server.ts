@@ -3,6 +3,10 @@ const safeErrorCodes = {
   renderFailed: 'storefront.render_failed',
   footerQueryFailed: 'storefront.footer_query_failed',
   accountOrdersFailed: 'storefront.account_orders_failed',
+  accountAddressesFailed: 'storefront.account_addresses_failed',
+  accountAddressChangeFailed: 'storefront.account_address_change_failed',
+  accountExportFailed: 'storefront.account_export_failed',
+  cartLinkFailed: 'storefront.cart_link_failed',
 } as const;
 
 export type SafeErrorEvent = keyof typeof safeErrorCodes;

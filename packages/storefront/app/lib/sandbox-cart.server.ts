@@ -184,3 +184,16 @@ export function validatedSandboxCheckoutUrl(value: unknown, domain: string): str
     return null;
   }
 }
+
+/** The gift note as it will be stored; line breaks stay, other control characters do not. */
+export function validateSandboxNote(value: unknown, maxLength: number): string {
+  if (typeof value !== 'string') throw new Error('Invalid gift note');
+  const note = value.replace(/\r\n?/g, '\n').replace(/[^\P{Cc}\n]/gu, '').trim();
+  if ([...note].length > maxLength) throw new Error('Gift note is too long');
+  return note;
+}
+
+/** True when a signed-in customer's cart was started before they signed in. */
+export function sandboxCartNeedsCustomer(cart: unknown): boolean {
+  return !object(object(object(cart)?.buyerIdentity)?.customer)?.id;
+}

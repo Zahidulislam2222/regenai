@@ -9,7 +9,7 @@ const origin = 'https://store.example.test';
 function accountContext(enabled: boolean) {
   const sdkResponse = new Response(null, {status: 302, headers: {Location: '/account'}});
   return {
-    settings: {canonicalOrigin: origin, customerAccount: {enabled, orderListSize: 2},
+    settings: {canonicalOrigin: origin, secureCookies: true, customerAccount: {enabled, orderListSize: 2},
       locale: {language: 'EN', country: 'US'}},
     customerAccount: {
       isLoggedIn: vi.fn().mockResolvedValue(true),

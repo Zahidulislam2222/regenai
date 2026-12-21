@@ -1,6 +1,7 @@
 import {CartForm, type CartReturn} from '@shopify/hydrogen';
 import {ArrowUpRight, Minus, Plus} from 'lucide-react';
 import {Link} from 'react-router';
+import {accountCopy} from '~/content/account';
 import {editorial} from '~/content/recovery-editorial';
 
 function amount(value: {amount: string; currencyCode: string} | null | undefined): string {
@@ -17,11 +18,12 @@ const noticeCopy: Record<Exclude<CartNotice, null>, string> = {
   'over-limit': editorial.ui.shopifyCartOverLimitNotice,
 };
 
-export function ShopifySandboxCartView({cart, checkoutUrl, maxLineQuantity, maxTotalQuantity, notice = null, foreignLineIds = []}: {
+export function ShopifySandboxCartView({cart, checkoutUrl, maxLineQuantity, maxTotalQuantity, maxNoteLength, notice = null, foreignLineIds = []}: {
   cart: CartReturn | null;
   checkoutUrl: string | null;
   maxLineQuantity: number;
   maxTotalQuantity: number;
+  maxNoteLength: number;
   notice?: CartNotice;
   foreignLineIds?: string[];
 }) {
@@ -73,6 +75,18 @@ export function ShopifySandboxCartView({cart, checkoutUrl, maxLineQuantity, maxT
               </CartForm>
             </article>;
           })}</div>
+          {/* The server refuses every change except removal while a foreign line is present. */}
+          {notice !== 'foreign' && <CartForm route="/cart" action={CartForm.ACTIONS.NoteUpdate}>
+            {(fetcher) => <div className="shopify-gift-note">
+              <h2>{accountCopy.giftNote.heading}</h2>
+              <label htmlFor="gift-note">{accountCopy.giftNote.label}</label>
+              <textarea id="gift-note" name="note" rows={3} maxLength={maxNoteLength} key={cart?.note ?? ''}
+                defaultValue={cart?.note ?? ''} aria-describedby="gift-note-hint" />
+              <p id="gift-note-hint">{accountCopy.giftNote.hint.replace('{limit}', String(maxNoteLength))}</p>
+              <button type="submit" disabled={fetcher.state !== 'idle'}>{accountCopy.giftNote.save}</button>
+              {cart?.note && fetcher.state === 'idle' && <p role="status">{accountCopy.giftNote.saved}</p>}
+            </div>}
+          </CartForm>}
           <p className="cart-total">Subtotal: {amount(cart?.cost?.subtotalAmount)}</p>
           {checkoutUrl ? <a className="button" href={checkoutUrl} rel="noreferrer">Open test checkout <ArrowUpRight size={18} /></a>
             : <p>Test checkout is unavailable for this cart.</p>}

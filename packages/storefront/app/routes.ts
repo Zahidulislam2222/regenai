@@ -22,6 +22,9 @@ const recoveryRoutes = layout('routes/recovery/layout.tsx', [
   route('account/login', 'routes/account/login.tsx'),
   route('account/authorize', 'routes/account/authorize.tsx'),
   route('account/logout', 'routes/account/logout.tsx'),
+  route('account/addresses', 'routes/account/addresses.tsx'),
+  route('account/data', 'routes/account/data.tsx'),
+  route('account/data/export', 'routes/account/data-export.ts'),
   route('*', 'routes/recovery/not-found.tsx'),
 ]);
 
