@@ -4,19 +4,21 @@
 //!
 //! Applies a two-layer discount to every cart line when the cart's buyer
 //! is a B2B company:
-//!   1. Base tier discount read from `Company.metafield(regenai/tier)` —
-//!      bronze 5%, silver 10%, gold 15%, platinum 20%.
+//!   1. Base tier discount read from `Company.metafield(regenai/tier)`.
+//!      All values are in `extensions-shared/rules.json`.
 //!   2. A location-level override, if the `Company.Location.metafield(
-//!      regenai/location_tier)` is set — same four values; higher of the
+//!      regenai/location_tier)` is set — same values; higher of the
 //!      two wins so a gold-tier company's premier location can upgrade to
 //!      platinum without having to reassign the whole company.
 //!   3. Volume adder based on the cart subtotal:
-//!      Thresholds: $500 adds 2 points, $1000 adds 5, and $5000 adds 10.
-//!      Capped at 40% total (PROJECT_PLAN §6 "discount stacking cap").
+//!      each step in `volume_steps` adds points, up to `total_cap_percent`.
 //!
 //! Guest / non-B2B carts pass through untouched (no operations returned).
 
-use regenai_extensions_shared::CompanyTier;
+use regenai_extensions_shared::{
+    rules::{TOTAL_DISCOUNT_CAP_PCT, VOLUME_STEPS},
+    CompanyTier,
+};
 use serde::{Deserialize, Serialize};
 use shopify_function::prelude::*;
 
@@ -152,8 +154,6 @@ struct FixedPerUnit {
 // Pure rules core — separate from I/O + Shopify wire format.
 // ---------------------------------------------------------------------------
 
-const CAP_TOTAL_PCT: u32 = 40;
-
 fn effective_tier(
     company: Option<CompanyTier>,
     location: Option<CompanyTier>,
@@ -162,36 +162,16 @@ fn effective_tier(
         (None, None) => None,
         (Some(c), None) => Some(c),
         (None, Some(l)) => Some(l),
-        (Some(c), Some(l)) => Some(max_tier(c, l)),
-    }
-}
-
-fn max_tier(a: CompanyTier, b: CompanyTier) -> CompanyTier {
-    let rank = |t: CompanyTier| -> u8 {
-        match t {
-            CompanyTier::Bronze => 0,
-            CompanyTier::Silver => 1,
-            CompanyTier::Gold => 2,
-            CompanyTier::Platinum => 3,
-        }
-    };
-    if rank(a) >= rank(b) {
-        a
-    } else {
-        b
+        (Some(c), Some(l)) => Some(c.max(l)),
     }
 }
 
 fn volume_adder_pct(subtotal_cents: u64) -> u32 {
-    if subtotal_cents >= 500_000 {
-        10
-    } else if subtotal_cents >= 100_000 {
-        5
-    } else if subtotal_cents >= 50_000 {
-        2
-    } else {
-        0
-    }
+    VOLUME_STEPS
+        .iter()
+        .rev()
+        .find(|(minimum, _)| subtotal_cents >= *minimum)
+        .map_or(0, |(_, points)| *points)
 }
 
 fn effective_discount_pct(
@@ -202,9 +182,9 @@ fn effective_discount_pct(
     let Some(tier) = effective_tier(company, location) else {
         return 0;
     };
-    let base = u32::from(tier.base_discount_pct());
+    let base = tier.base_discount_pct();
     let volume = volume_adder_pct(subtotal_cents);
-    (base + volume).min(CAP_TOTAL_PCT)
+    (base + volume).min(TOTAL_DISCOUNT_CAP_PCT)
 }
 
 fn money_to_cents(amount: &str) -> Option<u64> {
@@ -386,15 +366,19 @@ fn cart_transform_run(
 mod tests {
     use super::*;
 
+    fn tier(name: &str) -> CompanyTier {
+        CompanyTier::parse(name).unwrap()
+    }
+
     #[test]
     fn effective_tier_prefers_max() {
         assert_eq!(
-            effective_tier(Some(CompanyTier::Bronze), Some(CompanyTier::Platinum)),
-            Some(CompanyTier::Platinum)
+            effective_tier(Some(tier("bronze")), Some(tier("platinum"))),
+            Some(tier("platinum"))
         );
         assert_eq!(
-            effective_tier(Some(CompanyTier::Gold), Some(CompanyTier::Silver)),
-            Some(CompanyTier::Gold)
+            effective_tier(Some(tier("gold")), Some(tier("silver"))),
+            Some(tier("gold"))
         );
         assert_eq!(effective_tier(None, None), None);
     }
@@ -414,7 +398,7 @@ mod tests {
     #[test]
     fn bronze_below_volume_threshold_is_5pct() {
         assert_eq!(
-            effective_discount_pct(Some(CompanyTier::Bronze), None, 10_000),
+            effective_discount_pct(Some(tier("bronze")), None, 10_000),
             5
         );
     }
@@ -422,7 +406,7 @@ mod tests {
     #[test]
     fn platinum_with_5k_subtotal_totals_30() {
         assert_eq!(
-            effective_discount_pct(Some(CompanyTier::Platinum), None, 1_000_000),
+            effective_discount_pct(Some(tier("platinum")), None, 1_000_000),
             30
         );
     }
@@ -430,9 +414,9 @@ mod tests {
     #[test]
     fn cap_clamps_at_40() {
         // Current tiers can't naturally exceed 30 — but the cap constant
-        // exists so the min(CAP_TOTAL_PCT) call stays meaningful if
+        // exists so the min(TOTAL_DISCOUNT_CAP_PCT) call stays meaningful if
         // stacking grows. Assert the constant.
-        assert_eq!(CAP_TOTAL_PCT, 40);
+        assert_eq!(TOTAL_DISCOUNT_CAP_PCT, 40);
     }
 
     #[test]

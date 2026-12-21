@@ -1,143 +1,62 @@
-//! Shared types for every RegenAI Shopify Function extension.
+//! Rules shared by every RegenAI Shopify Function.
 //!
-//! Metafield keys and enum values live here so a rename in one place
-//! propagates to all four Functions at `cargo check` time. Each variant
-//! maps to a string value stored in a Shopify metaobject or metafield.
+//! The values live in `rules.json`; `build.rs` checks them and turns them into
+//! the constants included here. Change a rule there, not in a Function.
 
 #![cfg_attr(not(test), no_std)]
 
-use serde::{Deserialize, Serialize};
-
-// ---------------------------------------------------------------------------
-// FDA device class — surfaced on product metafield `regenai.fda_class`.
-// ---------------------------------------------------------------------------
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum FdaClass {
-    #[serde(rename = "Class I")]
-    ClassI,
-    #[serde(rename = "Class II")]
-    ClassII,
-    #[serde(rename = "Class III")]
-    ClassIII,
-    #[serde(rename = "N/A")]
-    NotApplicable,
+pub mod rules {
+    include!(concat!(env!("OUT_DIR"), "/rules.rs"));
 }
 
-// ---------------------------------------------------------------------------
-// Contraindication flags — stored on customer metafield
-// `regenai.medical_flags` as a comma-separated list of these values.
-// ---------------------------------------------------------------------------
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum MedicalFlag {
-    Pacemaker,
-    Pregnant,
-    AcuteInjury,
-    EpilepsyHistory,
-    HeartCondition,
-    Under18,
+/// Known tags in a comma-separated metafield, in the order given.
+/// Unknown values are ignored.
+pub fn known_tags(raw: &str) -> impl Iterator<Item = &'static (&'static str, &'static str)> + '_ {
+    raw.split(',').filter_map(|part| {
+        rules::CONTRAINDICATIONS
+            .iter()
+            .find(|(tag, _)| *tag == part.trim())
+    })
 }
 
-impl MedicalFlag {
-    pub fn parse(raw: &str) -> Option<Self> {
-        match raw.trim() {
-            "pacemaker" => Some(Self::Pacemaker),
-            "pregnant" => Some(Self::Pregnant),
-            "acute-injury" => Some(Self::AcuteInjury),
-            "epilepsy-history" => Some(Self::EpilepsyHistory),
-            "heart-condition" => Some(Self::HeartCondition),
-            "under-18" => Some(Self::Under18),
-            _ => None,
-        }
-    }
-}
-
-// ---------------------------------------------------------------------------
-// Product contraindication tags — product metafield
-// `regenai.contraindications` carries a comma-separated list.
-// Matching rule: if any tag on the product matches any flag on the
-// customer, the combination is blocked.
-// ---------------------------------------------------------------------------
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum ContraTag {
-    /// Do not use if customer has a pacemaker (TENS, EMS, high-intensity
-    /// electrical stimulation devices).
-    Pacemaker,
-    /// Pregnancy contraindication — vagus-nerve stim, abdominal TENS,
-    /// certain supplements.
-    Pregnant,
-    /// Acute injury requires medical sign-off first.
-    AcuteInjury,
-    /// Epilepsy-history blocks flashing lights / vagal stim / neural trainers.
-    EpilepsyHistory,
-    /// Heart condition blocks vigorous percussion + cold immersion.
-    HeartCondition,
-    /// Age-gate — purchaser must be 18+.
-    Under18,
-}
-
-impl ContraTag {
-    pub fn parse(raw: &str) -> Option<Self> {
-        match raw.trim() {
-            "pacemaker" => Some(Self::Pacemaker),
-            "pregnant" => Some(Self::Pregnant),
-            "acute-injury" => Some(Self::AcuteInjury),
-            "epilepsy-history" => Some(Self::EpilepsyHistory),
-            "heart-condition" => Some(Self::HeartCondition),
-            "under-18" => Some(Self::Under18),
-            _ => None,
-        }
-    }
-
-    /// Returns `true` if this product tag conflicts with the given customer
-    /// flag. Right now the mapping is 1:1 (same keys) — but keeping the
-    /// indirection so future rules like "pregnant disallows `acute-nsaid`"
-    /// don't have to relax the type system.
-    pub fn conflicts_with(self, flag: MedicalFlag) -> bool {
-        matches!(
-            (self, flag),
-            (Self::Pacemaker, MedicalFlag::Pacemaker)
-                | (Self::Pregnant, MedicalFlag::Pregnant)
-                | (Self::AcuteInjury, MedicalFlag::AcuteInjury)
-                | (Self::EpilepsyHistory, MedicalFlag::EpilepsyHistory)
-                | (Self::HeartCondition, MedicalFlag::HeartCondition)
-                | (Self::Under18, MedicalFlag::Under18)
-        )
-    }
-}
-
-// ---------------------------------------------------------------------------
-// B2B company tier — Company metafield `regenai.tier`.
-// ---------------------------------------------------------------------------
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum CompanyTier {
-    Bronze,
-    Silver,
-    Gold,
-    Platinum,
-}
+/// B2B company tier from the metafield `regenai.tier`. A later tier is higher.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub struct CompanyTier(usize);
 
 impl CompanyTier {
     pub fn parse(raw: &str) -> Option<Self> {
-        match raw.trim() {
-            "bronze" => Some(Self::Bronze),
-            "silver" => Some(Self::Silver),
-            "gold" => Some(Self::Gold),
-            "platinum" => Some(Self::Platinum),
-            _ => None,
-        }
+        rules::COMPANY_TIERS
+            .iter()
+            .position(|(name, _)| *name == raw.trim())
+            .map(Self)
     }
 
-    /// Returns the base discount percentage for this tier (in whole %).
-    pub fn base_discount_pct(self) -> u8 {
-        match self {
-            Self::Bronze => 5,
-            Self::Silver => 10,
-            Self::Gold => 15,
-            Self::Platinum => 20,
-        }
+    /// Base discount for this tier, in whole percent.
+    pub fn base_discount_pct(self) -> u32 {
+        rules::COMPANY_TIERS[self.0].1
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn known_tags_trims_and_ignores_unknown_values() {
+        let found: Vec<_> = known_tags(" pregnant ,frostbite,pacemaker").collect();
+        assert_eq!(
+            found,
+            [&("pregnant", "pregnancy"), &("pacemaker", "pacemaker")]
+        );
+        assert_eq!(known_tags("").count(), 0);
+    }
+
+    #[test]
+    fn tiers_parse_and_rise() {
+        let tier = |name| CompanyTier::parse(name).unwrap();
+        assert_eq!(tier("bronze").base_discount_pct(), 5);
+        assert_eq!(tier(" platinum ").base_discount_pct(), 20);
+        assert!(tier("gold") > tier("silver"));
+        assert_eq!(CompanyTier::parse("diamond"), None);
     }
 }

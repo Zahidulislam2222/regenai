@@ -13,7 +13,7 @@
 //!
 //! Output is mapped to Shopify's `validationAdd` operation at the ABI boundary.
 
-use regenai_extensions_shared::{ContraTag, MedicalFlag};
+use regenai_extensions_shared::{known_tags, rules::CONTRAINDICATION_MESSAGE};
 use serde::{Deserialize, Serialize};
 use shopify_function::prelude::*;
 
@@ -99,41 +99,15 @@ struct ValidationError {
 // Pure rules core — no I/O, no Shopify types. Tested in #[cfg(test)].
 // ---------------------------------------------------------------------------
 
-fn parse_flags(raw: &str) -> Vec<MedicalFlag> {
-    raw.split(',').filter_map(MedicalFlag::parse).collect()
-}
-
-fn parse_tags(raw: &str) -> Vec<ContraTag> {
-    raw.split(',').filter_map(ContraTag::parse).collect()
-}
-
-/// Returns the list of conflict pairs (product contraindication, customer flag)
-/// for a single line item. Empty vec → no conflict.
-fn conflicts_for_line(
-    product_contras: &str,
-    customer_flags: &[MedicalFlag],
-) -> Vec<(ContraTag, MedicalFlag)> {
-    let tags = parse_tags(product_contras);
-    let mut hits = Vec::new();
-    for tag in tags {
-        for &flag in customer_flags {
-            if tag.conflicts_with(flag) {
-                hits.push((tag, flag));
-            }
-        }
-    }
-    hits
-}
-
-fn flag_label(flag: MedicalFlag) -> &'static str {
-    match flag {
-        MedicalFlag::Pacemaker => "pacemaker",
-        MedicalFlag::Pregnant => "pregnancy",
-        MedicalFlag::AcuteInjury => "acute injury",
-        MedicalFlag::EpilepsyHistory => "epilepsy history",
-        MedicalFlag::HeartCondition => "heart condition",
-        MedicalFlag::Under18 => "minor (under 18)",
-    }
+/// Conditions that appear both on the product and on the customer, as buyer-facing labels.
+fn conflicts_for_line(product_contras: &str, customer_flags: &str) -> Vec<&'static str> {
+    known_tags(product_contras)
+        .flat_map(|(tag, label)| {
+            known_tags(customer_flags)
+                .filter(move |(flag, _)| flag == tag)
+                .map(move |_| *label)
+        })
+        .collect()
 }
 
 fn run_rules(input: &Input) -> Output {
@@ -143,10 +117,9 @@ fn run_rules(input: &Input) -> Output {
         .as_ref()
         .and_then(|b| b.customer.as_ref())
         .and_then(|c| c.medical_flags.as_ref())
-        .map(|m| parse_flags(&m.value))
-        .unwrap_or_default();
+        .map_or("", |m| m.value.as_str());
 
-    if flags.is_empty() {
+    if known_tags(flags).next().is_none() {
         return Output::default();
     }
 
@@ -158,14 +131,11 @@ fn run_rules(input: &Input) -> Output {
         let Some(contras) = &product.contraindications else {
             continue;
         };
-        for (tag, flag) in conflicts_for_line(&contras.value, &flags) {
-            let _ = tag; // tag identity is encoded in flag label below
+        for condition in conflicts_for_line(&contras.value, flags) {
             errors.push(ValidationError {
-                localized_message: format!(
-                    "{} is contraindicated for {}. A clinician review is required before purchase.",
-                    product.title,
-                    flag_label(flag),
-                ),
+                localized_message: CONTRAINDICATION_MESSAGE
+                    .replace("{condition}", condition)
+                    .replace("{product}", &product.title),
                 target: "$.cart".to_string(),
             });
         }

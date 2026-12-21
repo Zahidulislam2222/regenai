@@ -1,0 +1,31 @@
+{
+  "contraindications": [
+    {"tag": "pacemaker", "label": "pacemaker"},
+    {"tag": "pregnant", "label": "pregnancy"},
+    {"tag": "acute-injury", "label": "acute injury"},
+    {"tag": "epilepsy-history", "label": "epilepsy history"},
+    {"tag": "heart-condition", "label": "heart condition"},
+    {"tag": "under-18", "label": "minor (under 18)"}
+  ],
+  "contraindication_message": "{product} is contraindicated for {condition}. A clinician review is required before purchase.",
+  "delivery": {
+    "restricted_device_class": "Class II",
+    "express_terms": ["express", "same-day", "same day", "overnight", "next-day"],
+    "signature_tags": ["pacemaker", "epilepsy-history"],
+    "signature_label": "Signature required"
+  },
+  "discounts": {
+    "total_cap_percent": 40,
+    "company_tiers": [
+      {"name": "bronze", "percent": 5},
+      {"name": "silver", "percent": 10},
+      {"name": "gold", "percent": 15},
+      {"name": "platinum", "percent": 20}
+    ],
+    "volume_steps": [
+      {"subtotal_cents": 50000, "points": 2},
+      {"subtotal_cents": 100000, "points": 5},
+      {"subtotal_cents": 500000, "points": 10}
+    ]
+  }
+}

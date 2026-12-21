@@ -7,8 +7,7 @@
 //!      Class II device. Rationale: Class II devices require carrier
 //!      tracking + adult signature; same-day / next-day couriers don't
 //!      reliably meet that chain-of-custody. Matches options whose
-//!      handle / code / title contains "express", "same-day",
-//!      "overnight", or "next-day" (case-insensitive).
+//!      handle / code / title contains an express term (case-insensitive).
 //!   2. Rename delivery options with a "Signature required"
 //!      suffix on carts that contain any line requiring signature
 //!      delivery — read from the product metafield
@@ -18,6 +17,9 @@
 //!
 //! Guest / plain-product carts pass through untouched.
 
+use regenai_extensions_shared::rules::{
+    EXPRESS_TERMS, RESTRICTED_DEVICE_CLASS, SIGNATURE_LABEL, SIGNATURE_TAGS,
+};
 use serde::{Deserialize, Serialize};
 use shopify_function::prelude::*;
 
@@ -120,8 +122,6 @@ struct RenameOperation {
 // Pure rules core.
 // ---------------------------------------------------------------------------
 
-const EXPRESS_NEEDLES: [&str; 5] = ["express", "same-day", "same day", "overnight", "next-day"];
-
 fn is_express(opt: &DeliveryOption) -> bool {
     let pool = format!(
         "{} {} {}",
@@ -129,7 +129,7 @@ fn is_express(opt: &DeliveryOption) -> bool {
         opt.title.as_deref().unwrap_or("").to_lowercase(),
         opt.code.as_deref().unwrap_or("").to_lowercase(),
     );
-    EXPRESS_NEEDLES.iter().any(|needle| pool.contains(needle))
+    EXPRESS_TERMS.iter().any(|needle| pool.contains(needle))
 }
 
 fn cart_has_class_ii(cart: &Cart) -> bool {
@@ -137,7 +137,7 @@ fn cart_has_class_ii(cart: &Cart) -> bool {
         Merchandise::ProductVariant { product } => product
             .fda_class
             .as_ref()
-            .map(|m| m.value.trim() == "Class II")
+            .map(|m| m.value.trim() == RESTRICTED_DEVICE_CLASS)
             .unwrap_or(false),
         _ => false,
     })
@@ -160,7 +160,7 @@ fn cart_needs_signature(cart: &Cart) -> bool {
                 .as_ref()
                 .map(|m| {
                     let v = &m.value;
-                    v.contains("pacemaker") || v.contains("epilepsy-history")
+                    SIGNATURE_TAGS.iter().any(|tag| v.contains(tag))
                 })
                 .unwrap_or(false)
         }
@@ -192,11 +192,11 @@ fn run_rules(input: &Input) -> Output {
             if needs_sig {
                 let current = opt.title.clone().unwrap_or_default();
                 // Avoid double-suffixing if we somehow re-run on our own output.
-                if !current.contains("Signature required") {
+                if !current.contains(SIGNATURE_LABEL) {
                     let new_title = if current.is_empty() {
-                        "Signature required".to_string()
+                        SIGNATURE_LABEL.to_string()
                     } else {
-                        format!("{current} — Signature required")
+                        format!("{current} — {SIGNATURE_LABEL}")
                     };
                     ops.push(Operation::Rename(RenameOperation {
                         delivery_option_handle: opt.handle.clone(),

@@ -29,6 +29,7 @@
 
 #![cfg(test)]
 
+use regenai_extensions_shared::rules::TOTAL_DISCOUNT_CAP_PCT;
 use serde::{Deserialize, Serialize};
 
 // ---------------------------------------------------------------------------
@@ -105,8 +106,6 @@ struct ValidationError {
 // ---------------------------------------------------------------------------
 // Pure rules core
 // ---------------------------------------------------------------------------
-
-const CAP_TOTAL_PCT: u32 = 40;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum CodeKind {
@@ -218,10 +217,10 @@ fn run_rules(input: &Input) -> Output {
     let subtotal = money_to_cents(&input.cart.cost.subtotal_amount.amount).unwrap_or(0);
     let total = money_to_cents(&input.cart.cost.total_amount.amount).unwrap_or(0);
     let pct = effective_discount_pct(subtotal, total);
-    if pct > CAP_TOTAL_PCT {
+    if pct > TOTAL_DISCOUNT_CAP_PCT {
         errors.push(ValidationError {
             localized_message: format!(
-                "Total discount ({pct}%) exceeds the {CAP_TOTAL_PCT}% stacking cap. Remove a discount or contact support."
+                "Total discount ({pct}%) exceeds the {TOTAL_DISCOUNT_CAP_PCT}% stacking cap. Remove a discount or contact support."
             ),
             target: "cart".to_string(),
         });
