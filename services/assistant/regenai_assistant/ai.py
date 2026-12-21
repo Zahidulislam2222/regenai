@@ -2,17 +2,12 @@
 
 import base64
 import json
+import time
 from decimal import Decimal
-from typing import Any
-
-import httpx
 
 from .config import Settings, content
+from .providers import Call, NotServed, ProviderUnavailable, Reply, configured
 from .store import Store
-
-
-class ProviderUnavailable(Exception):
-    pass
 
 
 class ModelRefused(ValueError):
@@ -56,7 +51,6 @@ class AI:
         if not self.settings.ai_enabled:
             raise ProviderUnavailable(self.prompts["offline"])
         system = self.prompts[purpose] + "\nVERIFIED CONTEXT:\n" + json.dumps(context)
-        payload_messages: list[dict[str, Any]] = [{"role": "system", "content": system}]
         conversation = [dict(message) for message in messages or []]
         # Text from users, inboxes and web pages is data. It never enters the system message:
         # it travels as a labelled user-role block just before the newest user message.
@@ -67,21 +61,10 @@ class AI:
                 "content": self.prompts["untrusted_heading"] + "\n" + json.dumps(supplied),
             }
             conversation.insert(max(len(conversation) - 1, 0), block)
-        payload_messages.extend(conversation)
         if image:
             self.image(image)
-            latest = payload_messages[-1]
-            latest["content"] = [
-                {"type": "text", "text": latest["content"]},
-                {"type": "image_url", "image_url": {"url": image}},
-            ]
         estimate_messages = json.dumps(
-            [
-                {**m, "content": m["content"][0]["text"] + "[image]"}
-                if isinstance(m["content"], list)
-                else m
-                for m in payload_messages
-            ]
+            [{"role": "system", "content": system}, *conversation]
         ).encode()
         # Byte upper bound for text tokenization, plus a conservative vision allowance.
         if len(estimate_messages) > self.settings.max_prompt_bytes:
@@ -92,71 +75,48 @@ class AI:
             + Decimal(self.settings.max_output_tokens) * self.settings.output_price_per_million
         ) / Decimal(1000000)
         reservation = self.store.reserve(scope, reserved)
-        payload: dict[str, Any] = {
-            "model": self.settings.ai_model,
-            "messages": payload_messages,
-            "max_tokens": self.settings.max_output_tokens,
-            "provider": {"data_collection": "deny"},
-        }
-        if schema:
-            payload["response_format"] = {
-                "type": "json_schema",
-                "json_schema": {"name": purpose, "strict": True, "schema": schema},
-            }
-        actual = None
-        refused = False
+        reply: Reply | None = None
         try:
-            async with httpx.AsyncClient(
-                timeout=self.settings.request_timeout_seconds,
-                follow_redirects=False,
-                trust_env=False,
-            ) as client:
-                response = await client.post(
-                    self.settings.ai_base_url.rstrip("/") + "/chat/completions",
-                    json=payload,
-                    headers={
-                        "Authorization": "Bearer " + self.settings.ai_api_key.get_secret_value(),
-                        "HTTP-Referer": self.settings.public_origin,
-                        "X-Title": self.settings.app_name,
-                    },
-                )
-            if response.status_code in {401, 402, 403, 429}:
-                raise ProviderUnavailable("AI access, credits or rate limit needs owner attention")
-            response.raise_for_status()
-            result = response.json()
-            usage = result.get("usage", {})
-            if usage.get("cost") is not None:
-                actual = Decimal(str(usage["cost"]))
-            elif "prompt_tokens" in usage and "completion_tokens" in usage:
-                actual = (
-                    Decimal(usage["prompt_tokens"]) * self.settings.input_price_per_million
-                    + Decimal(usage["completion_tokens"]) * self.settings.output_price_per_million
-                ) / Decimal(1000000)
-            choice = result["choices"][0]
-            answer = choice["message"].get("content")
-            # A refusal signal wins over any partial text: the model declined, so neither an
-            # outage error nor a half-written answer is shown, and no model text is kept.
-            if choice["message"].get("refusal") or choice.get("finish_reason") == "content_filter":
+            reply = await self.ask(scope, purpose, system, conversation, image, schema)
+        finally:
+            # Without a reported cost the reservation stays: the request may have been billed.
+            self.store.settle(reservation, reply.cost if reply else None)
+        cost = str(reply.cost) if reply.cost is not None else None
+        # A refusal signal wins over any partial text: the model declined, so neither an
+        # outage error nor a half-written answer is shown, and no model text is kept.
+        if reply.refused:
+            self.store.audit(scope, "ai_refused", {"purpose": purpose, "cost_usd": cost})
+            raise ModelRefused(self.prompts["refused_request"])
+        if not reply.text.strip():
+            raise ProviderUnavailable("The AI provider returned no answer")
+        self.store.audit(scope, "ai_response", {"purpose": purpose, "cost_usd": cost})
+        return reply.text
+
+    async def ask(
+        self,
+        scope: str,
+        purpose: str,
+        system: str,
+        conversation: list[dict],
+        image: str | None,
+        schema: dict | None,
+    ) -> Reply:
+        """Ask the primary provider; use the next one only if this one certainly did not answer."""
+        deadline = time.monotonic() + self.settings.request_timeout_seconds
+        chain = configured(self.settings)
+        for position, (name, provider) in enumerate(chain):
+            remaining = max(deadline - time.monotonic(), 0.1)
+            call = Call(purpose, system, conversation, image, schema, remaining)
+            try:
+                return await provider(self.settings, call)
+            except ProviderUnavailable as exc:
+                status = exc.status if isinstance(exc, NotServed) else None
                 self.store.audit(
                     scope,
-                    "ai_refused",
-                    {"purpose": purpose, "cost_usd": str(actual) if actual else None},
+                    "ai_provider_failed",
+                    {"purpose": purpose, "provider": name, "status": status},
                 )
-                refused = True
-                return ""
-            if not isinstance(answer, str) or not answer.strip():
-                raise ProviderUnavailable("The AI provider returned no answer")
-            self.store.audit(
-                scope,
-                "ai_response",
-                {"purpose": purpose, "cost_usd": str(actual) if actual else None},
-            )
-            return answer
-        except (httpx.HTTPError, KeyError, ValueError, IndexError) as exc:
-            raise ProviderUnavailable(
-                "AI request failed; the request was not automatically retried"
-            ) from exc
-        finally:
-            self.store.settle(reservation, actual)
-            if refused:
-                raise ModelRefused(self.prompts["refused_request"])
+                last = position == len(chain) - 1
+                if last or not isinstance(exc, NotServed) or time.monotonic() >= deadline:
+                    raise
+        raise ProviderUnavailable(self.prompts["offline"])

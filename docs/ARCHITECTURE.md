@@ -32,7 +32,7 @@ flowchart LR
   Router --> Support[Python FastAPI assistant]
   Web --> Catalog[Shopify Storefront API]
   Support --> DB[(SQLite: encrypted payloads and durable jobs)]
-  Support --> AI[Configured OpenRouter model]
+  Support --> AI[Claude through Anthropic; OpenRouter as fallback]
   Support --> Inbox[Gmail label-scoped reads]
   Support --> Orders[Shopify support app]
   Claude[Claude client] --> Bridge[Recommendation-only MCP bridge]

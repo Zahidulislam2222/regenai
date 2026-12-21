@@ -6,6 +6,7 @@ import os
 import re
 from decimal import Decimal
 from pathlib import Path
+from typing import Literal
 from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, model_validator
@@ -59,6 +60,13 @@ class Settings(BaseModel):
     ai_api_key: SecretStr
     ai_base_url: str
     ai_model: str
+    ai_data_collection: Literal["deny", "allow"]
+    anthropic_api_key: SecretStr
+    anthropic_base_url: str
+    anthropic_model: str
+    # between_tools turns thinking off and is accepted by Claude Sonnet 5.5 only.
+    anthropic_thinking: Literal["between_tools", "adaptive"]
+    anthropic_effort: Literal["low", "medium", "high"]
     input_price_per_million: Decimal = Field(gt=0)
     output_price_per_million: Decimal = Field(gt=0)
     daily_budget_usd: Decimal = Field(gt=0)
@@ -112,17 +120,24 @@ class Settings(BaseModel):
             raise ValueError("Public HTTPS requires secure cookies")
         if not re.fullmatch(r"/[a-zA-Z0-9_-]+(?:/[a-zA-Z0-9_-]+)*", self.base_path):
             raise ValueError("Base path must have a leading slash and no trailing slash")
-        api = urlsplit(self.ai_base_url)
-        if (
-            api.scheme != "https"
-            or not api.hostname
-            or api.username
-            or api.password
-            or api.query
-            or api.fragment
+        for address in (self.ai_base_url, self.anthropic_base_url):
+            api = urlsplit(address)
+            if (
+                api.scheme != "https"
+                or not api.hostname
+                or api.username
+                or api.password
+                or api.query
+                or api.fragment
+            ):
+                raise ValueError("AI provider must use a trusted HTTPS base URL")
+        openrouter = bool(self.ai_api_key.get_secret_value())
+        direct = bool(self.anthropic_api_key.get_secret_value())
+        if self.ai_enabled and not (openrouter or direct):
+            raise ValueError("AI requires an explicit model and key")
+        if self.ai_enabled and (
+            (openrouter and not self.ai_model) or (direct and not self.anthropic_model)
         ):
-            raise ValueError("AI provider must use a trusted HTTPS base URL")
-        if self.ai_enabled and (not self.ai_model or not self.ai_api_key.get_secret_value()):
             raise ValueError("AI requires an explicit model and key")
         # A site path or a plain HTTPS address only: it is shown as a link and given to the model.
         route = r"(?:https://[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?)?/[a-zA-Z0-9_-]+(?:/[a-zA-Z0-9_-]+)*"

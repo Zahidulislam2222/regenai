@@ -8,24 +8,28 @@ Re-check this record when the model, the provider, a prompt, a connected service
 
 | Flow | Data sent | Destination | Switch |
 |---|---|---|---|
-| Visitor chat | Message text, optional image, saved preferences, last retrieved web page, store rulebook, catalogue summary | Model provider through OpenRouter | `ASSISTANT_AI_ENABLED` |
-| Staff recommendation with the model | Ticket subject and body, customer email address, order number, order amounts and status, rulebook | Model provider through OpenRouter | Per request (`use_ai`), owner only for real tickets |
-| Policy drafting | Pasted historical support emails | Model provider through OpenRouter | Owner action |
+| Visitor chat | Message text, optional image, saved preferences, last retrieved web page, store rulebook, catalogue summary | Anthropic; OpenRouter only as fallback | `ASSISTANT_AI_ENABLED` |
+| Staff recommendation with the model | Ticket subject and body, customer email address, order number, order amounts and status, rulebook | Anthropic; OpenRouter only as fallback | Per request (`use_ai`), owner only for real tickets |
+| Policy drafting | Pasted historical support emails | Anthropic; OpenRouter only as fallback | Owner action |
 | Inbox read and reply | Messages under one Gmail label are read; one reply is sent per approved ticket | Google Gmail API | Live actions setting and a stored grant |
 | Order lookup and refund | Order number, customer email match, refund amount | Shopify Admin API | Live actions setting and a stored grant |
 
 The policy engine works without any model call. Recommendations from the model are checked by the server against the order and the rulebook before anything is offered for approval.
 
-## Model path: OpenRouter and the model host
+## Model path: Anthropic first, OpenRouter as fallback
+
+Since 2026-12-22 the source sends requests to Anthropic's own API when an Anthropic key is set. OpenRouter is asked only when Anthropic returned an error status or could not be reached; a timeout is never sent to a second provider. A deployment without an Anthropic key uses OpenRouter alone. Which one is live is recorded in `docs/BUILD-STATUS.md`.
+
+On the direct path Anthropic is the only model processor, so the host, retention and contract questions below about OpenRouter's upstream choice arise only when the fallback is used. For client work that must fix the processor, leave the OpenRouter key empty.
 
 | Topic | What the provider states | Source | Status for real customer data |
 |---|---|---|---|
 | OpenRouter prompt logging | Prompts and responses are not stored unless the account turns on input and output logging; both related account options are off by default. A sample of prompts is categorised and not kept. | [Data collection](https://openrouter.ai/docs/guides/privacy/data-collection), [Terms](https://openrouter.ai/terms) | Account settings were not re-read today. **Blocker:** confirm both options are off on the account in use. |
 | OpenRouter training | OpenRouter states it does not train on inputs or outputs. | [Privacy policy](https://openrouter.ai/privacy) | Recorded |
-| `data_collection: "deny"` | The service sends this with every request. It is a routing filter: requests go only to hosts that state they do not collect user data. It is not zero retention. | [Provider routing](https://openrouter.ai/docs/features/provider-routing) | In force in code and checked by the offline evaluation |
+| `data_collection: "deny"` | The service sends this with every OpenRouter request (`ASSISTANT_AI_DATA_COLLECTION`). It is a routing filter: requests go only to hosts that state they do not collect user data. It is not zero retention. | [Provider routing](https://openrouter.ai/docs/features/provider-routing) | In force in code and checked by the offline evaluation |
 | Zero data retention | A separate option (`zdr`). For Anthropic models it removes the first-party endpoint and leaves cloud-hosted ones. | [ZDR](https://openrouter.ai/docs/guides/features/zdr) | Not enabled. **Blocker:** decide zero retention or a pinned host before order data or customer email addresses are sent. |
 | Which company runs the model | The configured model can be served by Anthropic, Amazon Bedrock, Google Vertex, Azure or Claude Platform on AWS unless routing is pinned. | [Model page](https://openrouter.ai/anthropic/claude-sonnet-5.5) | **Blocker:** the processing host is not fixed, so retention and region are not fixed either. |
-| Anthropic retention and training | API inputs and outputs are deleted within 30 days by default; content flagged for policy review is kept longer. Commercial terms state customer content is not used for training. | [Retention](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data), [Commercial terms](https://www.anthropic.com/legal/commercial-terms) | Applies only when Anthropic is the host. Bedrock and Vertex terms were not read. |
+| Anthropic retention and training | API inputs and outputs are deleted within 30 days by default; content flagged for policy review is kept longer. Commercial terms state customer content is not used for training. | [Retention](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data), [Commercial terms](https://www.anthropic.com/legal/commercial-terms) | Applies to the direct path and when OpenRouter routes to Anthropic. Bedrock and Vertex terms were not read. |
 | Regions | OpenRouter processes in the United States by default. An EU endpoint exists on Business and Enterprise plans with an added platform fee. Anthropic stores data in the United States and offers no EU-only inference option. | [EU routing](https://openrouter.ai/business/eu), [Server locations](https://privacy.claude.com/en/articles/7996890-where-are-your-servers-located-do-you-host-your-models-on-eu-servers) | **Blocker** for EU customers: data would be processed in the United States. |
 | Contract | OpenRouter's data-processing agreement is part of its terms and uses standard contractual clauses. A model host chosen by the customer may not count as OpenRouter's subprocessor, and there is no direct contract with the model host. | [DPA](https://openrouter.ai/assets/data-processing-agreement.pdf) | **Blocker:** the contract chain to the model host is unconfirmed. |
 | Subprocessors and metadata | A subprocessor list is published. Token counts and latency are stored; the retention period is not stated. | [Trust page](https://trust.openrouter.ai/) | Full list and retention period not confirmed |
