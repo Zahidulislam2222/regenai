@@ -15,8 +15,8 @@ compatibility_flags = ["nodejs_compat"]
 workers_dev = false
 preview_urls = false
 
-# Production D1 is the only remote data binding. Preview and staging are
-# intentionally unbound until isolated databases are allocated and migrated.
+# Production and staging each bind their own D1 database. Preview is
+# intentionally unbound until it has an isolated one too.
 
 [[d1_databases]]
 binding = "DB"
@@ -58,9 +58,15 @@ name = "regenai-app-staging"
 workers_dev = true
 preview_urls = true
 
+[[env.staging.d1_databases]]
+binding = "DB"
+database_name = "regenai-app-staging"
+database_id = "19c25d9b-a355-4d7f-aa17-c1545cfbb366"
+migrations_dir = "migrations"
+
 [env.staging.vars]
 SHOPIFY_APP_URL = "https://regenai-app-staging.regenai-workers.workers.dev"
-SHOPIFY_API_SCOPES = "read_products"
+SHOPIFY_API_SCOPES = "read_products,write_validations,write_delivery_customizations"
 SHOPIFY_OAUTH_STATE_TTL_SECONDS = "600"
 SHOPIFY_SESSION_TTL_SECONDS = "3600"
 REVIEW_QUEUE_LIMIT = "50"

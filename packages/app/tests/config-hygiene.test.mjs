@@ -17,13 +17,25 @@ test('environment names have a documented configuration boundary', () => {
   }
 });
 
-test('preview and staging never bind the production database', () => {
+test('preview binds no database and staging binds only its own', () => {
   const config = file('../wrangler.toml');
+  const section = (environment) => config.split(`[env.${environment}]`)[1]?.split('\n[env.')[0];
+  const databases = (environment) => [...config.matchAll(
+    new RegExp(`\\[\\[env\\.${environment}\\.d1_databases\\]\\]([^\\[]*)`, 'g'),
+  )].map(([, body]) => ({
+    name: body.match(/^database_name = "(.+)"$/m)?.[1],
+    id: body.match(/^database_id = "(.+)"$/m)?.[1],
+  }));
   for (const environment of ['preview', 'staging']) {
-    const section = config.split(`[env.${environment}]`)[1]?.split(/\n\[env\./)[0];
-    assert.ok(section, `${environment} config missing`);
-    assert.doesNotMatch(section, /\[\[env\.(?:preview|staging)\.(?:d1_databases|kv_namespaces)\]\]/);
+    assert.ok(section(environment), `${environment} config missing`);
+    assert.doesNotMatch(config, new RegExp(`\\[\\[env\\.${environment}\\.kv_namespaces\\]\\]`));
   }
+  const [production] = databases('production');
+  assert.ok(production?.id, 'production database missing');
+  assert.deepEqual(databases('preview'), []);
+  assert.deepEqual(databases('staging').map(({name}) => name), ['regenai-app-staging']);
+  assert.ok(databases('staging')[0].id);
+  assert.notEqual(databases('staging')[0].id, production.id);
   assert.doesNotMatch(config, /SHOPIFY_TOKEN_ENC_KEY\s*=/);
 });
 
