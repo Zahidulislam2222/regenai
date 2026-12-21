@@ -55,7 +55,7 @@ For the trial walkthrough: introduce the actual project honestly, open the damag
 
 ## Configuration, privacy and recovery
 
-All `ASSISTANT_*` runtime variables are represented in the typed settings layer and `.env.example`. Provider URLs, API versions, model, token prices, budgets, limits, ports and storage paths come from that boundary. Prompts, Store policy, connector registry and UI copy are maintained data files. Protocol field names and HTTPS scheme syntax are intentionally fixed. Keep the OpenRouter key's existing cap unchanged.
+All `ASSISTANT_*` runtime variables are represented in the typed settings layer and `.env.example`. Provider URLs, API versions, model, token prices, budgets, limits, ports and storage paths come from that boundary. Prompts, Store policy, connector registry and UI copy are maintained data files. Protocol field names and HTTPS scheme syntax are intentionally fixed. The service's own daily and total budgets are the spending limit for both providers; the owner decided on 2026-12-22 not to require a separate limit at either provider.
 
 The private project recovery file contains actual secrets; it is ignored by Git. The dossier and checkpoint index retain verified decisions and evidence. Save encryption keys separately from encrypted data backups: losing the key makes records unreadable. Use SQLite's backup API for a consistent snapshot of the WAL database. A restored budget ledger preserves prior usage and uncertain reservations. Do not reset it to bypass a cap.
 

@@ -1,7 +1,10 @@
 """Anthropic answers first; OpenRouter is asked only when Anthropic certainly did not answer."""
 
+import asyncio
 import base64
 import json
+import logging
+import time
 from decimal import Decimal
 
 import httpx
@@ -39,7 +42,9 @@ class Providers:
         self.primary: list[dict] = []
         self.headers: list[httpx2.Headers] = []
         self.second: list[dict] = []
-        self.reply: dict | Exception = message()
+        self.reply: dict | list | bytes | Exception = message()
+        self.second_body: dict | None = None
+        self.timeouts: list[dict] = []
         self.status = 200
         self.second_status = 200
 
@@ -52,8 +57,11 @@ def providers(session: TestClient, monkeypatch: pytest.MonkeyPatch) -> Providers
         require(str(request.url) == "https://api.anthropic.com/v1/messages", str(request.url))
         state.primary.append(json.loads(request.content))
         state.headers.append(request.headers)
+        state.timeouts.append(request.extensions["timeout"])
         if isinstance(state.reply, Exception):
             raise state.reply
+        if isinstance(state.reply, bytes):
+            return httpx2.Response(state.status, content=state.reply, request=request)
         return httpx2.Response(state.status, json=state.reply, request=request)
 
     async def second(_: httpx.AsyncClient, url: str, **kwargs) -> httpx.Response:
@@ -61,7 +69,7 @@ def providers(session: TestClient, monkeypatch: pytest.MonkeyPatch) -> Providers
         choice = {"message": {"content": SECOND}, "finish_reason": "stop"}
         return httpx.Response(
             state.second_status,
-            json={"choices": [choice], "usage": {"cost": 0.003}},
+            json=state.second_body or {"choices": [choice], "usage": {"cost": 0.003}},
             request=httpx.Request("POST", url),
         )
 
@@ -89,7 +97,11 @@ def spend_rows(session: TestClient) -> list[str]:
 
 
 def failures(session: TestClient) -> list[dict]:
-    audit = session.get("/assistant/api/workspace").json()["audit"]
+    visible = session.get("/assistant/api/workspace").json()["audit"]
+    require(
+        "ai_provider_failed" not in json.dumps(visible), "Visitors must not see provider errors"
+    )
+    audit = session.app.state.store.list("merchant", "audit")
     return [entry for entry in audit if "ai_provider_failed" in json.dumps(entry)]
 
 
@@ -134,9 +146,88 @@ def test_rejected_primary_falls_back_once_on_one_reservation(session, providers,
         require(db.execute("SELECT SUM(turns) FROM sessions").fetchone()[0] == 1)
 
 
-def test_unreachable_primary_falls_back(session, providers) -> None:
-    providers.reply = httpx2.ConnectError("offline")
+@pytest.mark.parametrize("error", [httpx2.ConnectError("offline"), httpx2.ConnectTimeout("slow")])
+def test_unreachable_primary_falls_back(session, providers, error) -> None:
+    providers.reply = error
     require(chat(session).json()["answer"] == SECOND)
+    # A silent address must fail early enough to leave the second provider time to answer.
+    settings, limit = session.app.state.ai.settings, providers.timeouts[0]
+    require(limit["connect"] == settings.ai_connect_timeout_seconds, str(limit))
+    left = settings.request_timeout_seconds - limit["connect"]
+    require(left > settings.ai_fallback_min_seconds and limit["read"] > limit["connect"])
+
+
+def test_no_fallback_without_enough_time(session, providers) -> None:
+    session.app.state.ai.settings.ai_fallback_min_seconds = 60
+    providers.status, providers.reply = 529, {}
+    require(chat(session).status_code == 503 and not providers.second)
+
+
+def test_whole_request_has_one_deadline(session, providers, monkeypatch) -> None:
+    async def trickle(_: httpx2.AsyncHTTPTransport, request: httpx2.Request) -> httpx2.Response:
+        providers.primary.append({})
+        await asyncio.sleep(5)
+        return httpx2.Response(200, json=message(), request=request)
+
+    monkeypatch.setattr(httpx2.AsyncHTTPTransport, "handle_async_request", trickle)
+    session.app.state.ai.settings.request_timeout_seconds = 0.3
+    started = time.monotonic()
+    require(chat(session).status_code == 503 and time.monotonic() - started < 4)
+    require(len(providers.primary) == 1 and not providers.second)
+    require(spend_rows(session) == ["uncertain"] and len(failures(session)) == 1)
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        b"<html>gateway</html>",
+        b'{"content": [',
+        [1],
+        {**message(), "usage": None},
+        {**message(), "usage": {"input_tokens": None, "output_tokens": 1}},
+        {**message(), "content": None},
+    ],
+)
+def test_malformed_success_is_an_honest_outage(session, providers, body) -> None:
+    providers.reply = body
+    response = chat(session)
+    require(response.status_code == 503, f"{response.status_code} {response.text}")
+    require(not providers.second and spend_rows(session) == ["uncertain"])
+    require(len(failures(session)) == 1)
+
+
+@pytest.mark.parametrize("status", [408, 504, 524])
+def test_gateway_timeout_is_uncertain(session, providers, status) -> None:
+    providers.status, providers.reply = status, {}
+    require(chat(session).status_code == 503)
+    require(not providers.second and spend_rows(session) == ["uncertain"])
+
+
+def test_content_filter_rejection_is_a_refusal(session, providers) -> None:
+    text = "Output blocked by content filtering policy"
+    providers.status = 400
+    providers.reply = {"type": "error", "error": {"type": "invalid_request_error", "message": text}}
+    require(chat(session).json()["answer"] == content("prompts.json")["refused"])
+    require(not providers.second and spend_rows(session) == ["uncertain"])
+
+
+def test_reported_cost_without_an_answer_is_settled(session, providers) -> None:
+    session.app.state.ai.settings.anthropic_api_key = SecretStr("")
+    providers.second_body = {"choices": [], "usage": {"cost": 0.003}}
+    require(chat(session).status_code == 503 and spent(session) == Decimal("0.003"))
+
+
+def test_ambient_headers_stop_startup(settings: Settings, monkeypatch) -> None:
+    values = settings.model_dump() | {"anthropic_api_key": MODEL_KEY}
+    monkeypatch.setenv("ANTHROPIC_CUSTOM_HEADERS", "Authorization: Bearer other")
+    with pytest.raises(ValidationError, match="ANTHROPIC_CUSTOM_HEADERS"):
+        Settings.model_validate(values)
+
+
+def test_message_text_is_not_logged(session, providers, caplog) -> None:
+    caplog.set_level(logging.DEBUG)
+    chat(session)
+    require("Where do you ship" not in caplog.text)
 
 
 @pytest.mark.parametrize("error", [httpx2.ReadTimeout("slow"), httpx2.ReadError("dropped")])
@@ -196,6 +287,8 @@ def test_without_a_primary_key_only_openrouter_is_used(session, providers) -> No
         ({"ai_api_key": MODEL_KEY, "ai_model": "offline/m"}, True),
         ({"ai_api_key": MODEL_KEY}, False),
         ({"anthropic_api_key": MODEL_KEY, "anthropic_model": ""}, False),
+        ({"anthropic_api_key": " "}, False),
+        ({"ai_api_key": MODEL_KEY, "ai_model": "offline/m", "anthropic_base_url": ""}, True),
         ({"anthropic_api_key": MODEL_KEY, "anthropic_base_url": "http://x.test"}, False),
         ({}, False),
     ],

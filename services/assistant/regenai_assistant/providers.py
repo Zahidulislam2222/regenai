@@ -1,5 +1,6 @@
 """One request to one model provider. No provider is retried here and none can run actions."""
 
+import logging
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any, cast
@@ -9,6 +10,10 @@ import httpx
 import httpx2
 
 from .config import Settings
+
+# ANTHROPIC_LOG=debug in the environment would otherwise write visitor messages to the log.
+for name in ("anthropic", "httpx2"):
+    logging.getLogger(name).setLevel(logging.WARNING)
 
 
 class ProviderUnavailable(Exception):
@@ -42,9 +47,16 @@ class Reply:
 
 ATTENTION = "AI access, credits or rate limit needs owner attention"
 FAILED = "AI request failed; the request was not automatically retried"
+CONTENT_FILTER = "content filtering policy"
 
 
-def failure(status: int) -> NotServed:
+# A gateway gave up waiting: the model may still have answered and been billed.
+UNCERTAIN_STATUSES = {408, 504, 524}
+
+
+def failure(status: int) -> ProviderUnavailable:
+    if status in UNCERTAIN_STATUSES:
+        return ProviderUnavailable(FAILED)
     return NotServed(ATTENTION if status in {401, 402, 403, 429} else FAILED, status)
 
 
@@ -79,8 +91,11 @@ async def ask_anthropic(settings: Settings, call: Call) -> Reply:
     async with anthropic.AsyncAnthropic(
         api_key=settings.anthropic_api_key.get_secret_value(),
         base_url=settings.anthropic_base_url,
-        timeout=call.timeout,
+        timeout=httpx2.Timeout(
+            call.timeout, connect=min(settings.ai_connect_timeout_seconds, call.timeout)
+        ),
         max_retries=0,
+        open_telemetry=False,
         http_client=anthropic.DefaultAsyncHttpxClient(trust_env=False, follow_redirects=False),
     ) as client:
         try:
@@ -93,13 +108,24 @@ async def ask_anthropic(settings: Settings, call: Call) -> Reply:
                 output_config=cast(Any, output),
             )
         except anthropic.APIStatusError as exc:
+            # A content decision is an answer; asking another provider would work around it.
+            if exc.status_code == 400 and CONTENT_FILTER in str(exc.message).lower():
+                return Reply("", True, None)
             raise failure(exc.status_code) from exc
         except anthropic.APIConnectionError as exc:
             if isinstance(exc.__cause__, (httpx2.ConnectError, httpx2.ConnectTimeout)):
                 raise NotServed(FAILED) from exc
             raise ProviderUnavailable(FAILED) from exc
-        except anthropic.AnthropicError as exc:
+        except (anthropic.AnthropicError, ValueError) as exc:
             raise ProviderUnavailable(FAILED) from exc
+    try:
+        return anthropic_reply(settings, call, message)
+    except (AttributeError, TypeError, ValueError) as exc:
+        # The SDK does not validate a 200 response; a malformed one may still have been billed.
+        raise ProviderUnavailable(FAILED) from exc
+
+
+def anthropic_reply(settings: Settings, call: Call, message: Any) -> Reply:
     usage = message.usage
     cost = token_cost(
         settings,
@@ -140,7 +166,11 @@ async def ask_openrouter(settings: Settings, call: Call) -> Reply:
         }
     try:
         async with httpx.AsyncClient(
-            timeout=call.timeout, follow_redirects=False, trust_env=False
+            timeout=httpx.Timeout(
+                call.timeout, connect=min(settings.ai_connect_timeout_seconds, call.timeout)
+            ),
+            follow_redirects=False,
+            trust_env=False,
         ) as client:
             response = await client.post(
                 settings.ai_base_url.rstrip("/") + "/chat/completions",
@@ -160,15 +190,22 @@ async def ask_openrouter(settings: Settings, call: Call) -> Reply:
             cost = Decimal(str(usage["cost"]))
         elif "prompt_tokens" in usage and "completion_tokens" in usage:
             cost = token_cost(settings, usage["prompt_tokens"], usage["completion_tokens"])
-        choice = result["choices"][0]
-        answer = choice["message"].get("content")
-        refused = bool(choice["message"].get("refusal")) or (
-            choice.get("finish_reason") == "content_filter"
-        )
+        # A reported cost is kept even when the reply holds no usable answer.
+        choice = (result.get("choices") or [{}])[0]
+        reply = choice.get("message") or {}
+        answer = reply.get("content")
+        refused = bool(reply.get("refusal")) or (choice.get("finish_reason") == "content_filter")
         return Reply(answer if isinstance(answer, str) else "", refused, cost)
     except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
         raise NotServed(FAILED) from exc
-    except (httpx.HTTPError, KeyError, ValueError, IndexError) as exc:
+    except (
+        httpx.HTTPError,
+        ArithmeticError,
+        AttributeError,
+        LookupError,
+        TypeError,
+        ValueError,
+    ) as exc:
         raise ProviderUnavailable(FAILED) from exc
 
 

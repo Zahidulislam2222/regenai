@@ -18,6 +18,8 @@
   "max_sessions": 2000,
   "session_ai_turn_limit": 8,
   "request_timeout_seconds": 35,
+  "ai_connect_timeout_seconds": 5,
+  "ai_fallback_min_seconds": 8,
   "sqlite_timeout_seconds": 10,
   "rate_limits": {
     "session": [

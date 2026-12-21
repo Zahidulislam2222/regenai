@@ -15,7 +15,7 @@ The live Hydrogen storefront reads six owned Shopify catalog products and retain
 | [Storefront](packages/storefront/README.md) | Hydrogen, React Router 7, React, TypeScript, Three.js | Live Shopify catalog, discovery, product pages, finder and informational routes |
 | [Support assistant](services/assistant/README.md) | Python 3.12, FastAPI, SQLite with encrypted payloads | Live chat and owner console; isolated workspaces, approvals, audit and durable worker |
 | Connections | Shopify Admin API, Gmail API | Installed support app with order read/write scopes; token renewal, Gmail support-label reads and restart persistence verified |
-| AI | Configured model through OpenRouter | Two authorized checks passed: Spanish memory/image understanding and the $89 support recommendation |
+| AI | Claude through Anthropic, with OpenRouter as fallback | Two authorized checks passed: Spanish memory/image understanding and the $89 support recommendation |
 | [Merchant app](packages/app/README.md) | React Router, Cloudflare Workers, D1 | Local authentication/privacy repairs tested; older public Worker routes disabled; remote release remains due |
 | [Shopify Functions](packages/app/extensions/README.md) | Rust and WebAssembly | Three compiled Functions in an inactive draft; store activation remains due |
 | [Design system](packages/ui/README.md) | React, Radix, Tailwind | Shared workspace package; separate from the current storefront theme |

@@ -33,3 +33,12 @@ Revisit on a price or terms change, a failed evaluation threshold, a data-handli
 ## Review 2026-12-12
 
 Triggered by the first paid evaluation (2026-12-11), which missed two thresholds as graded. A second run (case set 2026-12-12.1, $0.151) met every threshold on manual reading once one defect was fixed: the service turned a model refusal into an outage error. Decision: keep the configured provider and model. The owner confirmed the triggers above and chose the shared gateway key; that key has no provider spending limit, so the "capped account" in the context above no longer holds and the service budget ledger is the only cap until the owner sets one.
+
+## Review 2026-12-22
+
+The owner chose Anthropic's own API as the primary provider and the gateway as the secondary, and withdrew the requirement for a spending limit at the provider. Decision: `regenai_assistant/providers.py` holds one small client per provider; the primary uses Anthropic's SDK, and the order is fixed there. Both keys, addresses, models and time limits remain settings.
+
+- The second provider is asked only when the first certainly gave no answer: an error status, or no connection within a short limit. A request that was sent and timed out, a gateway timeout, an unreadable reply and a content refusal are final, because the request may already have been billed or answered.
+- One budget reservation and one deadline cover the whole attempt. The service's daily and total budgets are the only spending limit for both providers.
+- Provider failures are recorded in the owner's audit trail, not in the visitor's.
+- The new path is covered by offline tests only until a paid check is authorised.

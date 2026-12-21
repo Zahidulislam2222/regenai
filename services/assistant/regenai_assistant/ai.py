@@ -1,12 +1,13 @@
 """Bounded provider calls. The model cannot execute support actions."""
 
+import asyncio
 import base64
 import json
 import time
 from decimal import Decimal
 
 from .config import Settings, content
-from .providers import Call, NotServed, ProviderUnavailable, Reply, configured
+from .providers import FAILED, Call, NotServed, ProviderUnavailable, Reply, configured
 from .store import Store
 
 
@@ -77,7 +78,7 @@ class AI:
         reservation = self.store.reserve(scope, reserved)
         reply: Reply | None = None
         try:
-            reply = await self.ask(scope, purpose, system, conversation, image, schema)
+            reply = await self.ask(purpose, system, conversation, image, schema)
         finally:
             # Without a reported cost the reservation stays: the request may have been billed.
             self.store.settle(reservation, reply.cost if reply else None)
@@ -94,7 +95,6 @@ class AI:
 
     async def ask(
         self,
-        scope: str,
         purpose: str,
         system: str,
         conversation: list[dict],
@@ -108,15 +108,26 @@ class AI:
             remaining = max(deadline - time.monotonic(), 0.1)
             call = Call(purpose, system, conversation, image, schema, remaining)
             try:
-                return await provider(self.settings, call)
-            except ProviderUnavailable as exc:
+                # The clients time each network step; this bounds the whole request.
+                async with asyncio.timeout(remaining):
+                    return await provider(self.settings, call)
+            except (ProviderUnavailable, TimeoutError) as exc:
                 status = exc.status if isinstance(exc, NotServed) else None
+                # Visitors can read their own audit trail; provider trouble is the owner's business.
                 self.store.audit(
-                    scope,
+                    "merchant",
                     "ai_provider_failed",
                     {"purpose": purpose, "provider": name, "status": status},
                 )
                 last = position == len(chain) - 1
-                if last or not isinstance(exc, NotServed) or time.monotonic() >= deadline:
+                left = deadline - time.monotonic()
+                if isinstance(exc, TimeoutError):
+                    raise ProviderUnavailable(FAILED) from exc
+                # Too little time left would mean paying for an answer that arrives too late.
+                if (
+                    last
+                    or not isinstance(exc, NotServed)
+                    or left < self.settings.ai_fallback_min_seconds
+                ):
                     raise
         raise ProviderUnavailable(self.prompts["offline"])

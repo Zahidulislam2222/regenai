@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Literal
 from urllib.parse import urlsplit
 
-from pydantic import BaseModel, ConfigDict, Field, SecretStr, model_validator
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator, model_validator
 
 CONTENT = Path(__file__).parent / "content"
 STATIC = Path(__file__).parent / "static"
@@ -56,6 +56,8 @@ class Settings(BaseModel):
     worker_lease_seconds: int = Field(ge=30)
     worker_retry_seconds: int = Field(ge=1)
     worker_max_attempts: int = Field(ge=1, le=10)
+    ai_connect_timeout_seconds: float = Field(gt=0, le=30)
+    ai_fallback_min_seconds: float = Field(gt=0)
     ai_enabled: bool
     ai_api_key: SecretStr
     ai_base_url: str
@@ -86,6 +88,11 @@ class Settings(BaseModel):
     mcp_protocol_version: str
     app_name: str
     app_version: str
+
+    @field_validator("ai_api_key", "anthropic_api_key")
+    @classmethod
+    def trim_key(cls, value: SecretStr) -> SecretStr:
+        return SecretStr(value.get_secret_value().strip())
 
     @model_validator(mode="after")
     def validate_security(self) -> "Settings":
@@ -120,7 +127,8 @@ class Settings(BaseModel):
             raise ValueError("Public HTTPS requires secure cookies")
         if not re.fullmatch(r"/[a-zA-Z0-9_-]+(?:/[a-zA-Z0-9_-]+)*", self.base_path):
             raise ValueError("Base path must have a leading slash and no trailing slash")
-        for address in (self.ai_base_url, self.anthropic_base_url):
+        direct = bool(self.anthropic_api_key.get_secret_value())
+        for address in [self.ai_base_url, *([self.anthropic_base_url] if direct else [])]:
             api = urlsplit(address)
             if (
                 api.scheme != "https"
@@ -132,7 +140,13 @@ class Settings(BaseModel):
             ):
                 raise ValueError("AI provider must use a trusted HTTPS base URL")
         openrouter = bool(self.ai_api_key.get_secret_value())
-        direct = bool(self.anthropic_api_key.get_secret_value())
+        if direct and os.environ.get("ANTHROPIC_CUSTOM_HEADERS"):
+            # The SDK merges these into every request and they can replace the key it sends.
+            raise ValueError("Unset ANTHROPIC_CUSTOM_HEADERS for this service")
+        if max(self.ai_connect_timeout_seconds, self.ai_fallback_min_seconds) >= (
+            self.request_timeout_seconds
+        ):
+            raise ValueError("Connection and fallback times must fit the request timeout")
         if self.ai_enabled and not (openrouter or direct):
             raise ValueError("AI requires an explicit model and key")
         if self.ai_enabled and (
