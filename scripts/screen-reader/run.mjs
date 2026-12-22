@@ -15,7 +15,8 @@ if (!nvdaFolder || !output || !origin) throw new Error('Expected NVDA folder, ou
 const chosen = Object.entries(steps).filter(([name]) =>
   !process.env.STEPS || process.env.STEPS.split(' ').includes(name.split(' ')[0]));
 if (!chosen.length) throw new Error('STEPS matches no step');
-const stepLimitMs = 90_000;
+const stepLimitMs = 120_000;
+const firstWordMs = 10_000;
 const config = join(output, 'nvda-config');
 const log = join(output, 'nvda.log');
 mkdirSync(config, {recursive: true});
@@ -50,10 +51,11 @@ const reader = {
       await sleep(60);
     }
   },
-  /** Do something and collect what NVDA says about it. */
+  /** Do something and collect what NVDA says about it. A busy page can delay the first word. */
   hear: async (name, action, wait = 1200) => {
     const from = logText().length;
     await action();
+    for (let waited = 0; waited < firstWordMs && !speechSince(from).length; waited += 250) await sleep(250);
     await sleep(wait);
     const said = speechSince(from);
     report.push({name, said});
