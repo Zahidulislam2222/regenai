@@ -6,7 +6,7 @@ Updated 2026-12-22. One row per claim: where the control lives, which check prov
 
 | Claim | Source | Check | Result | Limits |
 |---|---|---|---|---|
-| A live refund runs at most once and only after the owner approves it | `services/assistant/regenai_assistant/integrations.py`, `store.py` | `tests/test_live_action_boundaries.py` | Pass, 2026-12-22; one real refund on a test order, 2026-12-11 | Live actions are switched off on the live site |
+| A live refund runs at most once and only after the owner approves it | `services/assistant/regenai_assistant/integrations.py`, `store.py` | `tests/test_live_action_boundaries.py` | Pass, 2026-12-22; one real refund on a test order, 2026-12-11 | Live actions are switched off on the live site. A refund that Shopify reports as failed still needs a step by hand, see [ASSISTANT.md](ASSISTANT.md#exact-live-action-boundary) |
 | A customer never reads model text about a refund | `workflow.py`, `content/demo.json` | `tests/test_recommendation_gate.py` | Pass, 2026-12-22 | False claims in ordinary replies are caught by an English and Spanish word check; the owner's review is the real protection |
 | Text from tickets and web pages cannot give the model orders | `ai.py`, `workflow.py` | `tests/test_untrusted_context.py`, offline evaluation | Pass, 2026-12-22 | A test set, not a proof for every attack |
 | Visitors and shops cannot read each other's records | `store.py`, `packages/app/app/lib/merchant-auth.ts` | `tests/test_security.py`, `packages/app/tests/merchant-auth.test.mjs` | Pass, 2026-12-22 | The merchant app has not been installed on a real second shop |
@@ -35,6 +35,8 @@ Updated 2026-12-22. One row per claim: where the control lives, which check prov
 | Claim | Source | Check | Result | Limits |
 |---|---|---|---|---|
 | The database can be upgraded from the deployed version | `store.py` | `tests/test_database_recovery.py` with the schema of 2026-12-12 | Pass, 2026-12-22 | |
+| The live site can go back to the previous release | Versioned release folders | Live drill, sampled from outside | 45 s; storefront 5 s and assistant 7 s without an answer, 2026-12-22 | One drill, little traffic |
+| The assistant's data survives a lost server | `backup.py` and a daily pull to another computer | Pull and test restore of a live copy; documented recovery run in the release image | Pass, 2026-12-22 | Up to 24 hours of data can be missing; recovery on a new server not tried |
 | An outage opens one alert, and recovery closes it | `.github/workflows/uptime.yml` | `scripts/uptime-probe.test.mjs` | Probe tests pass, 2026-12-22 | Runs on GitHub only after the workflow is on `main` |
 | Two storefront copies share the traffic and survive the loss of one | `deploy/local-scale` | `scripts/load-smoke.sh` | 111 requests, 0 failed, p95 49 ms, 2026-12-22 | One computer, 2 requests per second; no capacity figure |
 | The merchant database can be restored | Cloudflare D1, staging | Export restored locally with equal row counts in 27 s; a deliberate deletion undone in 5 s | Pass, 2026-12-22 | Small synthetic data |

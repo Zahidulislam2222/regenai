@@ -32,7 +32,7 @@ flowchart LR
   Assistant --> Owner[Owner approval and human handoff]
 ```
 
-Both services use immutable containers on the existing host. Local/live source, runtime artifacts, environment files and image identities have been compared. That evidence establishes release parity; it does not establish a million-user capacity result or continuous uptime. [Evidence index](docs/EVIDENCE.md) · [Build status](docs/BUILD-STATUS.md) records the dated checks and remaining work.
+Both services use immutable containers on the existing host. Local/live source, runtime artifacts, environment files and image identities were compared for the release of 2026-12-22, and a rollback was drilled on the live site. That evidence establishes release parity; it does not establish a million-user capacity result or continuous uptime. [Evidence index](docs/EVIDENCE.md) · [Build status](docs/BUILD-STATUS.md) records the dated checks and remaining work.
 
 ## Engineering roadmap
 

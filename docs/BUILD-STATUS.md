@@ -1,5 +1,27 @@
 # Build status
 
+## Phases 6 to 10 — 2026-12-22
+
+**The storefront, the support assistant and the merchant app's staging environment run the reviewed source. Steps that need the owner are named at the end. Live refunds, email sending and public ordering stay off.**
+
+| Area | Result |
+|---|---|
+| Live site | Storefront and assistant released together after a trial on a copy of the live data: 184 files match, 13 of 13 server checks pass, assistant data unchanged. Rolled back and forward again as a drill: 45 seconds back, 5 seconds without a shop page |
+| Staging site | Same storefront image, with customer accounts switched on: 160 files match, 14 of 14 checks pass |
+| Assistant | 282 tests, lint, types and security scan pass. Anthropic is the first provider and OpenRouter the fallback; the fallback answers today because the Anthropic account has no credit |
+| Storefront | 255 tests pass, one Windows-only skip; types, lint and build pass; accessibility scans pass in both catalogue modes |
+| Merchant app | Isolated staging Worker and database. Shop A could not read, change or export the data of shop B with signed test shops. Bad signatures, forged sessions and replayed sign-ins were refused |
+| Recovery | Encrypted copy every 15 minutes, one a day on another computer with an automatic test restore |
+| Load | Two storefront copies on one computer: 111 requests, none failed, 95% within 49 ms, with one copy stopped on purpose |
+| Reviews | The recovery work went through five rounds with an independent reviewer. The first verdict on the recovery work was "do not ship"; every blocker was fixed and the last verdict is "ship" with live actions off |
+| Handover | A fresh reader installed, checked, ran and explained the project from its documents: passed with fixes, which are made |
+
+Deferred by the owner by name: company price tiers, discount stacking, the commercial rows D01 to D04 and D06 (company sales, markets, subscriptions, checkout extensions, affiliate and consultation) and the recommendation rows E03 to E06 (AI ranking, vector search, reporting).
+
+Waiting for the owner: installing the merchant app on the test store, which the two Shopify Functions, a real uninstall and an accepted privacy delivery depend on; one sign-in on staging for the new account pages; the screen-reader test; credit for the Anthropic account and the evaluation with it; the merge, which starts the outside uptime check and its 30-day window.
+
+Each claim with its source, test and limits: [EVIDENCE.md](EVIDENCE.md).
+
 ## Phase 5 finished on the main site — 2026-12-12
 
 **With the owner's approval, the phase 5 assistant and the storefront's "Contact a person" link now run on the main site. Live refunds and email sending stay off there.**

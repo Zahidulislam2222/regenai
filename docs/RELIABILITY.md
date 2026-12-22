@@ -1,8 +1,8 @@
 # Reliability, uptime and disaster recovery
 
-Updated 2026-10-08. Related: [SCALABILITY.md](SCALABILITY.md), [ARCHITECTURE.md](ARCHITECTURE.md), [SECURITY-MODEL.md](SECURITY-MODEL.md).
+Updated 2026-12-22. Related: [SCALABILITY.md](SCALABILITY.md), [ARCHITECTURE.md](ARCHITECTURE.md), [SECURITY-MODEL.md](SECURITY-MODEL.md).
 
-> **Status: objectives defined; not yet measured.** The targets below are engineering objectives (SLOs), not a contractual SLA and not observed uptime. An uptime figure will be published only after a full 30-day window of external monitoring.
+> **Status: objectives defined; recovery measured; uptime not yet measured.** The targets below are engineering objectives (SLOs), not a contractual SLA and not observed uptime. An uptime figure will be published only after a full 30-day window of external monitoring.
 
 ## 1. Availability objectives
 
@@ -73,11 +73,20 @@ Alerting uses burn-rate thresholds, following the [Google SRE workbook](https://
 |---|---|---|---|---|
 | Catalog, orders, customers, payments | Shopify (system of record) | Shopify-managed | Shopify-managed | Shopify platform responsibility |
 | Storefront application | Git + immutable container/release artifacts | 0 (stateless) | 30 min target | Redeploy last known-good release |
-| Live frontend release | Versioned release directories + off-server archive | 0 | 15 min target | Re-select previous release; archive extract-and-compare verified 2026-09-22; rollback drill pending |
-| Merchant app database (D1) | Cloudflare D1 | ≤ 1 min target | 1 h target | D1 Time Travel point-in-time restore — *verified provider capability:* any minute within the last 30 days on Workers Paid, 7 days on Free ([D1 Time Travel](https://developers.cloudflare.com/d1/reference/time-travel/)); plus scheduled off-platform exports |
+| Live frontend release | Versioned release directories + off-server archive | 0 | 15 min target; **45 s measured** | Re-select previous release. Live drill 2026-12-22 below |
+| Merchant app database (D1) | Cloudflare D1 | ≤ 1 min target | 1 h target; **27 s and 5 s measured on staging** | Export restored into a local database with equal row counts; [D1 Time Travel](https://developers.cloudflare.com/d1/reference/time-travel/) undid a deliberate deletion. Time Travel reaches back 7 days on the free plan |
 | Configuration and secrets | Private secret store | Per change | 1 h target | Documented recovery record kept outside the repository |
 
-RPO/RTO values are targets. They become claims only after a **restore drill** measures them; drills are required before release and then quarterly. Backups must not depend solely on the host they protect.
+### Live rollback drill, 2026-12-22
+
+| Step | Time | Interruption seen from outside, sampled once a second |
+|---|---|---|
+| New release back to the previous one | 45 s | Storefront 5 s, assistant 7 s |
+| Forward to the new release again, with every hash check | 4 min 52 s | Storefront 5 s, assistant 18 s |
+
+The older assistant opened the database that the newer one had upgraded, and tickets, orders and the spending record read back unchanged. Next drill: March 2027.
+
+RPO/RTO values are targets unless a measured value stands beside them; drills are required before release and then quarterly. Backups must not depend solely on the host they protect.
 
 ## 6. Incident response
 
@@ -103,19 +112,19 @@ Security incidents additionally follow [SECURITY.md](../SECURITY.md) and applica
 | Traces | Request correlation ID from edge through origin to upstream calls |
 | Alerts | Burn-rate SLO alerts; certificate, secret and backup expiry alerts |
 
-Today: the Hydrogen logger redacts private values, and the assistant retains bounded operational audit records and worker health. Independent external SLO monitoring and a centralized metrics/alerting platform are not connected; no observed uptime figure is available.
+Today: the Hydrogen logger redacts private values, and the assistant retains bounded audit records and reports worker and backup age in `/assistant/health`. A [GitHub workflow](../.github/workflows/uptime.yml) asks the live home page, one product page and the assistant every ten minutes from outside the host and opens one issue when a check fails three times. It starts when it reaches `main`. It has one unnamed region and GitHub can delay or skip runs, so gaps count as unknown. There is no central metrics or trace platform; no observed uptime figure is available.
 
 ## 8. Current status
 
 | Item | Status |
 |---|---|
 | SLO definitions (this document) | **Defined** |
-| External uptime monitoring | **Planned** |
-| Redundant origin (≥2 independent instances) | **Planned** — live frontend is a single host |
-| Immutable releases and rollback | **Live** for the frontend; archive restore verified 2026-09-22; rollback drill not yet run |
-| D1 point-in-time recovery | **Available from provider**; restore drill not yet run |
-| Incident runbooks | **Planned** |
-| Observed 30-day availability | **Not yet measured** |
+| External uptime monitoring | **Built**; starts when its workflow reaches `main` |
+| Redundant origin (≥2 independent instances) | **Planned**; two copies behind a balancer were tested on one computer only |
+| Immutable releases and rollback | **Live** for storefront and assistant; rollback drilled on the live site 2026-12-22 |
+| D1 point-in-time recovery | **Drilled** on staging 2026-12-22 |
+| Incident runbooks | **Written** in §11, [ASSISTANT.md](ASSISTANT.md#configuration-privacy-and-recovery) and [RELEASE.md](RELEASE.md) |
+| Observed 30-day availability | **Not yet measured**; the first window starts with the first scheduled check |
 
 ## 9. Assistant journeys and measurement policy
 
@@ -135,10 +144,10 @@ Choose the actual observation window, sampling interval, success predicate and l
 
 | Asset | Proposed objective | Current evidence / next step |
 |---|---|---|
-| Encrypted messages, tickets, policies and audit | RPO ≤15 minutes; RTO ≤1 hour | Host-side consistent SQLite backup integrity checked; encrypted off-host recovery and timed restore remain due |
+| Encrypted messages, tickets, policies and audit | RPO ≤15 minutes; RTO ≤1 hour. When the whole host is lost, RPO is up to 24 hours | Copy every 15 minutes on the host. One copy a day is pulled to another computer and test-restored there (569 records, 11 s in all, 2026-12-22). The documented recovery in the release image took 7 s with made-up data |
 | Job/action and spending ledgers | Preserve completed/ambiguous actions and prior spending; reconcile any recovery gap before execution | Restart persistence tested; provider reconciliation and disaster restore still need end-to-end proof |
 | Encryption keys and delegated grants | Recover compatible keys per change; diagnose/re-consent before reconnecting | Private recovery records exist; verify access separately from backup content |
-| Service/routing artifacts | RTO ≤30 minutes | Immutable frontend/backend release and routing manifests; timed live rollback drill remains due |
+| Service/routing artifacts | RTO ≤30 minutes | Live rollback in 45 s, 2026-12-22 |
 
 Budget reservations and uncertain financial claims must survive recovery. Never restore a stale ledger and resume spending/actions without reconciliation. A host-local backup cannot protect against losing that host.
 
