@@ -8,7 +8,7 @@ const seedPath = 'scripts/catalog-seed/seed-config.json';
 
 test('current concept catalog and maintained product copy pass the narrow red-flag guard', () => {
   const {corpus, rules} = loadDemoCopy();
-  assert.equal(rules.sources.length, 5);
+  assert.equal(rules.sources.length, 7);
   assert.deepEqual(auditDemoCopy(corpus, rules), []);
 });
 

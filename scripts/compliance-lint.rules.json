@@ -5,7 +5,9 @@
     "packages/storefront/app/content/recovery-editorial.json",
     "packages/storefront/app/content/recovery-pages.json",
     "packages/storefront/app/content/recovery-ui.json",
-    "scripts/catalog-seed/seed-config.json"
+    "scripts/catalog-seed/seed-config.json",
+    "packages/storefront/app/content/account.json",
+    "packages/storefront/app/content/recommendation-rules.json"
   ],
   "notice": {
     "file": "scripts/catalog-seed/seed-config.json",
