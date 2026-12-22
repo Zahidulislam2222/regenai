@@ -11,6 +11,7 @@ Start with the [project README](../README.md), then use this index.
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Components, frontend/backend split, trust boundaries, hosting, repository map |
 | [adr/](adr/) | Architecture decision records (historical decisions and their context) |
 | [BUILD-STATUS.md](BUILD-STATUS.md) | What is verified today and which gates are open |
+| [EVIDENCE.md](EVIDENCE.md) | Each claim with its source, test, result and limits |
 | [ROADMAP.md](ROADMAP.md) | Milestones and phases |
 | [CHANGELOG.md](CHANGELOG.md) | Notable changes |
 

@@ -1,0 +1,52 @@
+# Evidence index
+
+Updated 2026-12-22. One row per claim: where the control lives, which check proves it, the result with its date, and what it does not prove. Status words are the ones in the [documentation index](README.md#status-labels-used-across-these-documents). Results for a release are in [BUILD-STATUS.md](BUILD-STATUS.md).
+
+## Security
+
+| Claim | Source | Check | Result | Limits |
+|---|---|---|---|---|
+| A live refund runs at most once and only after the owner approves it | `services/assistant/regenai_assistant/integrations.py`, `store.py` | `tests/test_live_action_boundaries.py` | Pass, 2026-12-22; one real refund on a test order, 2026-12-11 | Live actions are switched off on the live site |
+| A customer never reads model text about a refund | `workflow.py`, `content/demo.json` | `tests/test_recommendation_gate.py` | Pass, 2026-12-22 | False claims in ordinary replies are caught by an English and Spanish word check; the owner's review is the real protection |
+| Text from tickets and web pages cannot give the model orders | `ai.py`, `workflow.py` | `tests/test_untrusted_context.py`, offline evaluation | Pass, 2026-12-22 | A test set, not a proof for every attack |
+| Visitors and shops cannot read each other's records | `store.py`, `packages/app/app/lib/merchant-auth.ts` | `tests/test_security.py`, `packages/app/tests/merchant-auth.test.mjs` | Pass, 2026-12-22 | The merchant app has not been installed on a real second shop |
+| A signed-in customer can change only their own addresses and profile | `packages/storefront/app/lib/account-tools.server.ts` | `tests/unit/account-tools.test.ts`, `customer-account-routes.test.ts` | Pass, 2026-12-22 | Needs one real sign-in on staging |
+| Webhooks without Shopify's signature are refused | `packages/app/app/lib/webhook-request.ts` | `packages/app/tests/webhook-*.test.mjs`; a delivery sent by Shopify to staging | Pass, 2026-12-22 | Shopify's sample names a placeholder shop and is refused after the signature check; an accepted delivery needs the app installed |
+| Runtime packages have no known advisory | `package-lock.json` | `npm audit --omit=dev` | 0, 2026-12-22 | Build tools still have 46 reported entries (35 high), without a compatible fix; none is in a released image's runtime dependencies |
+
+## Privacy
+
+| Claim | Source | Check | Result | Limits |
+|---|---|---|---|---|
+| Erasing a conversation also holds after a restore | `backup.py`, `store.py` | `tests/test_database_recovery.py` | Pass, 2026-12-22 | Copies expire within the retention period, they are not edited |
+| Private pages are never stored by a cache | `packages/storefront/app/lib/response-policy.ts` | `tests/unit/response-policy.test.ts`, `cache-node.test.ts` | Pass, 2026-12-22 | |
+| Tokens and personal data stay out of the logs | `safe-logger.server.ts` | `tests/unit/safe-logger.test.ts` | Pass, 2026-12-22 | Covers the storefront logger, not the host's own logs |
+
+## Accessibility, search and speed
+
+| Claim | Source | Check | Result | Limits |
+|---|---|---|---|---|
+| No automatic WCAG 2.2 A/AA finding on the public pages | `packages/storefront/app` | `tests/a11y/axe.spec.ts` | 32 passed (fixture) and 36 passed (Shopify), 2026-12-22 | Automatic checks find only part of the problems; screen-reader test not done |
+| The site stays out of search results while it is a demonstration | `robots.txt` route, page metadata | `tests/unit/robots-noindex.test.ts` | Pass, 2026-12-22 | Lighthouse therefore scores search at 69 |
+| Mobile speed, Lighthouse 13.9 on the live site | | Lighthouse with its simulated phone | Catalogue 95; home 57 to 58, and 88 with reduced motion, 2026-12-22 | One run each on one computer. The 3D scene blocks the main thread for seconds on the simulated phone; compiling its shaders in the background gave no gain and was dropped |
+
+## Reliability and scale
+
+| Claim | Source | Check | Result | Limits |
+|---|---|---|---|---|
+| The database can be upgraded from the deployed version | `store.py` | `tests/test_database_recovery.py` with the schema of 2026-12-12 | Pass, 2026-12-22 | |
+| An outage opens one alert, and recovery closes it | `.github/workflows/uptime.yml` | `scripts/uptime-probe.test.mjs` | Probe tests pass, 2026-12-22 | Runs on GitHub only after the workflow is on `main` |
+| Two storefront copies share the traffic and survive the loss of one | `deploy/local-scale` | `scripts/load-smoke.sh` | 111 requests, 0 failed, p95 49 ms, 2026-12-22 | One computer, 2 requests per second; no capacity figure |
+| The merchant database can be restored | Cloudflare D1, staging | Export restored locally with equal row counts in 27 s; a deliberate deletion undone in 5 s | Pass, 2026-12-22 | Small synthetic data |
+
+## Assistant quality
+
+| Claim | Source | Check | Result | Limits |
+|---|---|---|---|---|
+| Written thresholds for answers, refusals and refunds are met | `services/assistant/tests/evals` | Offline evaluation in CI | Pass, 2026-12-22 | A scripted stand-in for the model |
+| The real model meets them too | Same cases | Capped paid run | Met on manual reading, 2026-12-12, through OpenRouter | Not repeated with Anthropic as the direct provider: the account has no credit |
+| When the first provider fails, the second answers | `providers.py` | `tests/test_model_providers.py`; two cases with the real services | Pass, 2026-12-22 | |
+
+## Not claimed
+
+No uptime percentage, no user capacity beyond the figures above, no legal or accessibility conformity, and no certification. Each needs the step named in [PRODUCTION-APPLICABILITY.md](PRODUCTION-APPLICABILITY.md), [RELIABILITY.md](RELIABILITY.md) or [SCALABILITY.md](SCALABILITY.md).

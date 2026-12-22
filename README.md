@@ -15,9 +15,9 @@ The live Hydrogen storefront reads six owned Shopify catalog products and retain
 | [Storefront](packages/storefront/README.md) | Hydrogen, React Router 7, React, TypeScript, Three.js | Live Shopify catalog, discovery, product pages, finder and informational routes |
 | [Support assistant](services/assistant/README.md) | Python 3.12, FastAPI, SQLite with encrypted payloads | Live chat and owner console; isolated workspaces, approvals, audit and durable worker |
 | Connections | Shopify Admin API, Gmail API | Installed support app with order read/write scopes; token renewal, Gmail support-label reads and restart persistence verified |
-| AI | Claude through Anthropic, with OpenRouter as fallback | Two authorized checks passed: Spanish memory/image understanding and the $89 support recommendation |
-| [Merchant app](packages/app/README.md) | React Router, Cloudflare Workers, D1 | Local authentication/privacy repairs tested; older public Worker routes disabled; remote release remains due |
-| [Shopify Functions](packages/app/extensions/README.md) | Rust and WebAssembly | Three compiled Functions in an inactive draft; store activation remains due |
+| AI | Claude through Anthropic, with OpenRouter as fallback | Real-model evaluation met its written thresholds through OpenRouter; the fallback is proven with real calls |
+| [Merchant app](packages/app/README.md) | React Router, Cloudflare Workers, D1 | On an isolated staging Worker and database; install on the test store is due |
+| [Shopify Functions](packages/app/extensions/README.md) | Rust and WebAssembly | Released with the staging app version; two are switched on after the install, the discount one is deferred by the owner |
 | [Design system](packages/ui/README.md) | React, Radix, Tailwind | Shared workspace package; separate from the current storefront theme |
 
 ```mermaid
@@ -32,7 +32,7 @@ flowchart LR
   Assistant --> Owner[Owner approval and human handoff]
 ```
 
-Both services use immutable containers on the existing host. Local/live source, runtime artifacts, environment files and image identities have been compared. That evidence establishes release parity; it does not establish a million-user capacity result or continuous uptime. [Build status](docs/BUILD-STATUS.md) records the dated checks and remaining work.
+Both services use immutable containers on the existing host. Local/live source, runtime artifacts, environment files and image identities have been compared. That evidence establishes release parity; it does not establish a million-user capacity result or continuous uptime. [Evidence index](docs/EVIDENCE.md) · [Build status](docs/BUILD-STATUS.md) records the dated checks and remaining work.
 
 ## Engineering roadmap
 
@@ -51,7 +51,7 @@ These are future objectives with measurable exit criteria. Current infrastructur
 Use Node 24 LTS and npm 12 from the repository runtime files. The root lockfile owns the npm workspaces. Python requires 3.12 or newer. Functions use Rust and the documented WebAssembly target.
 
 ```bash
-npm ci
+npm ci --ignore-scripts
 npm run dev:frontend
 
 # Full Hydrogen server: configure the private storefront environment first

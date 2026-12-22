@@ -12,7 +12,7 @@ Thanks for your interest in RegenAI. The project is maintained by Zahidul Islam;
 
 ```bash
 # Node 24 LTS (.nvmrc) and npm 12
-npm install
+npm ci --ignore-scripts
 
 # Visual storefront, no credentials required
 npm run dev:frontend
@@ -44,7 +44,8 @@ A pull request should state which of these were run and their result:
 | Frontend build | `npm run build:frontend` |
 | Storefront unit tests | `npm --workspace packages/storefront run test:unit` |
 | Function tests | `cd packages/app && cargo test --workspace` |
-| Workspace typecheck / lint / build | `npm run typecheck`, `npm run lint`, `npm run build` (currently known to fail on the unfinished integration — do not make it worse) |
+| Script and workflow tests | `npm test` |
+| Workspace typecheck / lint / build | `npm run typecheck`, `npm run lint`, `npm run build` |
 
 CI also runs secret scanning (gitleaks), CodeQL and SBOM generation; Dependabot proposes weekly dependency updates.
 
