@@ -47,7 +47,7 @@ jobs:
           title='uptime alert: the live site is not answering correctly'
           # A manual check of another address must neither open nor close the real alert.
           if [ -n "$CUSTOM_ORIGIN" ]; then title='uptime alert test: another address is not answering correctly'; fi
-          open="$(gh issue list --state open --author "app/github-actions" --limit 100 --json number,title \
+          open="$(gh issue list --state open --author "github-actions[bot]" --limit 100 --json number,title \
             | TITLE="$title" jq -r '[.[] | select(.title == env.TITLE)][0].number // empty')"
           if [ "$OUTCOME" != success ]; then
             body="$(printf '%s\n\n%s\n' "$REPORT" "$RUN_URL")"
