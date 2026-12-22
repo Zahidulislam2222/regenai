@@ -15,7 +15,8 @@ jobs:
     # Percy may use a metered external service. A missing opt-in is a skipped
     # check, never a green no-op. Forked PR code must not receive credentials.
     if: ${{ vars.REGENAI_PERCY_APPROVED == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
-    runs-on: ubuntu-latest
+    # Pinned: Playwright 1.x here does not support the newer runner image yet.
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
       PERCY_TOKEN: ${{ secrets.PERCY_TOKEN }}

@@ -12,7 +12,8 @@ concurrency:
 jobs:
   playwright:
     name: Playwright E2E
-    runs-on: ubuntu-latest
+    # Pinned: Playwright 1.x here does not support the newer runner image yet.
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
