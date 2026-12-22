@@ -52,7 +52,7 @@ Use Node 24 LTS and npm 12 from the repository runtime files. The root lockfile 
 
 ```bash
 npm ci --ignore-scripts
-npm run dev:frontend
+npm run dev:frontend   # http://127.0.0.1:3000
 
 # Full Hydrogen server: configure the private storefront environment first
 npm run dev

@@ -32,7 +32,7 @@ Tasks and the owner-action list are in [section 12C](#12c-rule-alignment-workstr
 
 Owner decision, 2026-12-11: the project is delivered in exactly ten phases, strictly in order. **This table is the execution order.** It replaces the 2026-10-03 frontend-first table, which stays below as history. The detailed task contracts in sections 7–12C are unchanged; each phase names the contracts it uses.
 
-**Current position: phases 1–5 are closed. The phase 3–4 storefront went live on the main site on 2026-12-11 (owner approved); the assistant service on main still runs the October code. Phase 6 (merchant platform) is next and has not started; its owner actions (O2, O10) are requested before it begins.**
+**Current position, 2026-12-22: phases 1–5 are closed. The owner asked for phases 6–10 to be finished in one run; the result of each is in its row below, and what only the owner can do is listed there by name.**
 
 ### Rules that keep the order serial
 

@@ -102,10 +102,10 @@ sequenceDiagram
   participant O as Owner
   participant S as Shopify or Gmail
   U->>A: Message
-  A->>W: Ticket and leased job
-  W->>M: Request within reserved budget
-  M-->>W: Recommendation
-  W-->>O: Preview: reply, recipient, amount, policy version
+  W->>A: Imported mail and scheduled policy checks, without the model
+  A->>M: Request within reserved budget, when the owner asks for an AI recommendation
+  M-->>A: Recommendation, checked against the policy in code
+  A-->>O: Preview: reply, recipient, amount, policy version
   O->>A: Approval bound to that exact ticket version
   A->>S: Execute once (disabled in the current release)
   S-->>A: Receipt
@@ -113,33 +113,33 @@ sequenceDiagram
   Note over A,S: Uncertain outcomes are held for reconciliation, never retried blindly
 ```
 
-Merchant OAuth and webhooks exist locally: single-use state, expiring opaque sessions, shop-bound encrypted tokens, signature verification before parsing, idempotent delivery records and atomic uninstall revocation. None of this is released.
+Merchant OAuth and webhooks exist locally: single-use state, expiring opaque sessions, shop-bound encrypted tokens, signature verification before parsing, idempotent delivery records and atomic uninstall revocation. It runs on an isolated staging Worker and database and has not been installed on a store.
 
 ## Objectives and failure domains
 
 | Objective | Target | Measured |
 |---|---|---|
-| Availability per journey, rolling 30 days | 99.9%, floor 99.0% | Not measured; no external monitoring yet |
-| Assistant data recovery point | 15 minutes or less | Not measured; no scheduled backup |
-| Assistant data recovery time | 1 hour or less | Host-local database drill only (2026-10-15), not full-service recovery |
-| Routing and service rollback | 30 minutes or less | No live rollback drill |
-| Capacity | Defined in the [workload contract](WORKLOAD-CONTRACT.md) | No capacity measurement |
+| Availability per journey, rolling 30 days | 99.9%, floor 99.0% | Not measured; the outside check starts when its workflow reaches `main` |
+| Assistant data recovery point | 15 minutes or less | Encrypted copy every 15 minutes; see [RELIABILITY.md](RELIABILITY.md) |
+| Assistant data recovery time | 1 hour or less | Database restore measured; see [RELIABILITY.md](RELIABILITY.md). Recovery on a new host not tried |
+| Routing and service rollback | 30 minutes or less | See the drill in [RELIABILITY.md](RELIABILITY.md) |
+| Capacity | Defined in the [workload contract](WORKLOAD-CONTRACT.md) | Local smoke run only; no capacity measurement |
 
-One host carries the storefront, the assistant and the assistant's database, so a host failure stops all three and no off-host backup exists yet. Other failure domains are Cloudflare, Shopify, the model provider and Gmail. The storefront and assistant run in separate containers behind path routing so that one can fail without the other; that isolation has no recorded failure test.
+One host carries the storefront, the assistant and the assistant's database, so a host failure stops all three. An encrypted copy of the assistant's database is pulled to another computer once a day. Other failure domains are Cloudflare, Shopify, the model provider and Gmail. The storefront and assistant run in separate containers behind path routing so that one can fail without the other; that isolation has no recorded failure test.
 
 ## Data store status
 
 | Requirement | Merchant D1 | Assistant SQLite |
 |---|---|---|
-| Versioned migrations | Six migrations apply cleanly on a local database | No proven upgrade path from the deployed schema |
-| Constraints and concurrency | Atomic revocation, replay and cross-shop denial tested locally | Ledger, lease and overwrite regressions pass; lock and timeout limits unrecorded |
-| Environment isolation | Remote isolation unverified | One production file; local data is synthetic |
-| Backup and restore | Unverified | Host-local drill passed; scheduled, off-host and deletion-aware restore open |
+| Versioned migrations | Six migrations applied locally and on staging | Schema version with a tested upgrade from the release of 2026-12-12 |
+| Constraints and concurrency | Atomic revocation, replay and cross-shop denial tested locally | Ledger, lease and overwrite regressions pass; a locked or full database is tested for each step of a live action |
+| Environment isolation | Staging has its own Worker, database and secrets | One production file; local data is synthetic |
+| Backup and restore | Export restored and time travel used on staging, 2026-12-22 | Scheduled encrypted copies, off-host copy and a restore that repeats erasures |
 | Monitoring | Open | Open |
 
 ## Assistant controls
 
-Implemented: AI label in the interface, internal handoff state, a switch that disables model use, session/daily/total budgets, configured provider, model and prices, allowlisted retrieval treated as untrusted content, approvals bound to exact action details. Open: a held-out evaluation set with pass thresholds, adversarial tests for prompt injection and poisoned sources, a written provider data-handling record, quality and cost monitoring beyond the spend ledger, and a tested human contact path beyond the internal handoff state.
+Built: AI label in the interface, a contact route to a person, internal handoff state, a switch that disables model use, session, daily and total budgets, two configured providers with prices, retrieved text kept apart as untrusted, approvals bound to exact action details, an owner step to close a held action, a held-out evaluation set with pass thresholds and injection cases, and a [provider data-handling record](ASSISTANT-DATA-HANDLING.md). Open: the evaluation with Anthropic as the direct provider, and the client decisions listed in [PRODUCTION-APPLICABILITY.md](PRODUCTION-APPLICABILITY.md).
 
 ## Decision records
 
