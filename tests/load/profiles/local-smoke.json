@@ -1,0 +1,18 @@
+{
+  "profile_id": "local-smoke",
+  "revision": 1,
+  "date": "2026-12-22",
+  "rationale": "Candidate mix from docs/WORKLOAD-CONTRACT.md. The ceilings are the ones PROJECT_PLAN.md authorizes for local runs.",
+  "ceilings": {"vus": 5, "starts_per_second": 2, "seconds": 60, "requests": 120},
+  "run": {"vus": 5, "starts_per_second": 2, "seconds": 55},
+  "routes": [
+    {"name": "home", "path": "/", "weight": 15, "contains": "RegenAI"},
+    {"name": "catalogue", "path": "/collections/all", "weight": 15, "contains": "Pulse"},
+    {"name": "product", "path": "/products/pulse", "weight": 15, "contains": "Pulse"},
+    {"name": "search", "path": "/search?q=roller", "weight": 15, "contains": "<h1"},
+    {"name": "quiz", "path": "/quiz", "weight": 15, "contains": "<h1"},
+    {"name": "cart", "path": "/cart", "weight": 10, "contains": "<h1", "private": true},
+    {"name": "missing", "path": "/not-a-page", "weight": 5, "status": 404, "contains": "<h1"}
+  ],
+  "thresholds": {"failed_checks": 0, "dropped_iterations": 0, "p95_ms": 1000, "p99_ms": 2500}
+}

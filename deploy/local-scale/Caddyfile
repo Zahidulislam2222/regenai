@@ -1,0 +1,22 @@
+{
+	admin off
+	auto_https off
+}
+
+:8080 {
+	reverse_proxy storefront-a:3001 storefront-b:3001 {
+		lb_policy round_robin
+		# A request that never reached a stopped copy is sent to the other one.
+		lb_try_duration 3s
+		lb_try_interval 100ms
+		fail_duration 5s
+		health_uri /readyz
+		health_interval 2s
+		# Shorter than the retry window: a stopped container does not refuse, it just stays silent.
+		transport http {
+			dial_timeout 500ms
+		}
+		header_up Host 127.0.0.1:3001
+		header_down X-Served-By {upstream_hostport}
+	}
+}
