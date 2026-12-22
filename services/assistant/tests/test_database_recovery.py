@@ -256,21 +256,21 @@ def test_a_full_record_allowance_does_not_stop_backups_or_the_worker(settings, m
     require(len(backup.backups(settings.database_path.parent / "backups")) == 1)
 
 
-def test_an_action_cut_off_by_a_restart_is_held_for_the_owner(settings, monkeypatch) -> None:
-    monkeypatch.setattr(settings, "worker_poll_seconds", 0.01)
+def test_a_restart_settles_actions_before_the_first_request(settings) -> None:
     store = Store(settings)
-    cut = {"state": "executing", "execution_audit_id": "execution:t1:3:outcome", "synthetic": False}
-    store.put("merchant", "ticket", "t1", cut)
-
-    async def run() -> None:
-        task = asyncio.create_task(worker.worker_loop(store, None, None))
-        await asyncio.sleep(1)
-        task.cancel()
-
-    asyncio.run(run())
+    audit = {"execution_audit_id": "execution:t1:3:outcome", "synthetic": False}
+    store.put("merchant", "ticket", "t1", {"state": "executing", **audit})
+    store.put("merchant", "ticket", "t2", {"state": "completed", **audit})
+    with store.db() as db:
+        db.execute("INSERT INTO action_locks VALUES ('order-1','t1'), ('order-2','t2')")
+    with TestClient(create_app(settings, run_worker=False)):
+        pass
     require(store.get("merchant", "ticket", "t1")["state"] == "needs_reconciliation")
-    audit = store.get("merchant", "audit", "execution:t1:3:outcome")
-    require(audit["event"] == "action_needs_reconciliation")
+    event = store.get("merchant", "audit", "execution:t1:3:outcome")["event"]
+    require(event == "action_needs_reconciliation")
+    with store.db() as db:
+        locked = [row["order_id"] for row in db.execute("SELECT order_id FROM action_locks")]
+    require(locked == ["order-1"], "Only the uncertain order stays locked")
 
 
 def test_the_worker_copies_when_due_and_survives_a_failure(settings, monkeypatch) -> None:

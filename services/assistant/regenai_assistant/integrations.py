@@ -533,17 +533,21 @@ class Integrations:
                 {**executing, "state": "completed", "execution": execution},
                 executing["version"],
             )
-            self.store.release_action(ticket_id)
-            self.store.put(
-                "merchant",
-                "audit",
-                executing["execution_audit_id"],
-                {
-                    "event": "live_action_completed",
-                    "detail": {"ticket": ticket_id},
-                    "time": time.time(),
-                },
-            )
+            try:
+                self.store.release_action(ticket_id)
+                self.store.put(
+                    "merchant",
+                    "audit",
+                    executing["execution_audit_id"],
+                    {
+                        "event": "live_action_completed",
+                        "detail": {"ticket": ticket_id},
+                        "time": time.time(),
+                    },
+                )
+            except (Conflict, sqlite3.Error):
+                # The action is done and saved as completed; the next start releases the order.
+                logger.error("a completed action kept its order lock; ticket %s", ticket_id)
             return result
         except (ConnectionError, Conflict, httpx.HTTPError, ValueError, KeyError, sqlite3.Error):
             # Money may have moved, so the owner is always told to reconcile. When even this
@@ -552,7 +556,12 @@ class Integrations:
             try:
                 self.store.hold_action(executing, execution)
             except (Conflict, sqlite3.Error):
-                logger.critical("a live action could not be recorded; ticket %s", ticket_id)
+                logger.critical(
+                    "a live action could not be recorded; ticket %s, refund %s, message %s",
+                    ticket_id,
+                    execution["refund"],
+                    execution["message"],
+                )
             raise ConnectionError(
                 "Execution needs owner reconciliation; no automatic retry will occur"
             ) from None

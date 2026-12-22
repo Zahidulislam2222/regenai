@@ -69,6 +69,7 @@ def create_app(settings: Settings | None = None, run_worker: bool = True) -> Fas
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        store.hold_interrupted_actions()
         task = (
             asyncio.create_task(worker_loop(store, workflow, integrations)) if run_worker else None
         )

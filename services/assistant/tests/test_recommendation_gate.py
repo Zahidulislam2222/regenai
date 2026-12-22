@@ -127,6 +127,9 @@ def test_invented_key_names_never_reach_the_audit(session: TestClient, monkeypat
         "We already refunded your order.",
         "I've sent you a replacement and a prepaid label.",
         "We’ve refunded order #1001.",
+        "Hemos reembolsado 89.00 USD a su tarjeta.",
+        "Su pedido fue reembolsado.",
+        "Ya se ha emitido el reembolso.",
     ],
 )
 def test_reply_that_claims_an_action_goes_to_a_person(
@@ -193,8 +196,14 @@ def test_the_model_never_writes_what_a_customer_reads_about_a_refund(
 
 
 def test_an_ineligible_refund_draft_is_not_shown_to_anyone(session, monkeypatch) -> None:
-    for amount, confidence in ((999999, 0.95), (4500, 0.1)):
-        answer = json.loads(model("refund", amount, confidence))
+    cases = (
+        ("refund", 999999, 0.95),
+        ("refund", 4500, 0.1),
+        ("handoff", 0, 0.95),
+        ("reply", 0, 0.1),
+    )
+    for action, amount, confidence in cases:
+        answer = json.loads(model(action, amount, confidence))
         answer["reply"] = "We refunded $9,999.99."
         scripted(monkeypatch, session, json.dumps(answer))
         created = session.post(

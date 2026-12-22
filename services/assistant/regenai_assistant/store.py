@@ -241,10 +241,13 @@ class Store:
         )
 
     def hold_interrupted_actions(self) -> None:
-        """At start nothing can be running, so an "executing" ticket was cut off."""
+        """Run before the first request: then nothing can be running, so an "executing" ticket
+        was cut off, and a finished ticket that still locks its order only missed the release."""
         for ticket in self.list("merchant", "ticket"):
             if ticket["state"] == "executing":
                 self.hold_action(ticket)
+            elif ticket["state"] == "completed":
+                self.release_action(ticket["id"])
 
     def release_action(self, ticket_id: str) -> None:
         with self.db() as db:

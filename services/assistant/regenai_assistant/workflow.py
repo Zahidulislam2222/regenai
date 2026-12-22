@@ -261,8 +261,8 @@ class Workflow:
                 or recommendation.confidence < rules["confidence_threshold"]
                 or recommendation.action == "handoff"
             ):
-                if recommendation.action == "refund":
-                    recommendation.reply = self.demo["reply_templates"]["handoff"]
+                # Nothing has happened yet, and the person who takes over writes the answer.
+                recommendation.reply = self.demo["reply_templates"]["handoff"]
                 recommendation.action = "handoff"
                 recommendation.amount_cents = 0
                 recommendation.reason = why if not valid else "Recommendation needs human review"

@@ -80,12 +80,8 @@ def backup_when_due(store: Store) -> None:
 
 
 async def worker_loop(store: Store, workflow: Workflow, integrations: Integrations) -> None:
-    recovered = False
     while True:
         try:
-            if not recovered:
-                store.hold_interrupted_actions()
-                recovered = True
             store.put("system", "health", "worker", {"heartbeat": time.time()})
             await asyncio.to_thread(backup_when_due, store)
             await work_once(store, workflow, integrations)

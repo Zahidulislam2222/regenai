@@ -196,3 +196,21 @@ async def test_storage_failing_after_a_refund_never_hides_it_or_allows_a_second_
     with pytest.raises(Conflict):
         await adapters.execute(ticket["id"], held["version"], "approve")
     assert graphql.await_count == 1
+
+
+async def test_a_failed_lock_release_does_not_report_a_finished_action_as_uncertain(
+    session: TestClient, monkeypatch
+) -> None:
+    ticket, order = await prepared(session)
+    adapters, store = session.app.state.integrations, session.app.state.store
+    monkeypatch.setattr(adapters, "lookup_order", AsyncMock(return_value=order))
+    monkeypatch.setattr(adapters, "verify_recipient", AsyncMock(return_value={}))
+    monkeypatch.setattr(adapters, "graphql", AsyncMock(return_value=REFUNDED))
+    monkeypatch.setattr(adapters, "send_reply", AsyncMock(return_value={"id": "message-1"}))
+
+    def locked(_: str) -> None:
+        raise sqlite3.OperationalError("database is locked")
+
+    monkeypatch.setattr(store, "release_action", locked)
+    done = await adapters.execute(ticket["id"], ticket["version"], "approve")
+    assert done["state"] == "completed" and done["execution"]["message"] == "message-1"
