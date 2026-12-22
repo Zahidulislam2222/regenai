@@ -27,6 +27,8 @@ export const steps = {
     const first = await reader.hear('first item', () => reader.key('Ctrl+Home'));
     expect(/skip to main content/i.test(first), 'the page does not start with the skip link');
     await reader.hear('Enter', () => reader.key('Enter'), settle);
+    const moved = await reader.page.evaluate(() => [location.hash, document.activeElement?.id].join(' '));
+    expect(moved === '#main-content main-content', `the page did not move the focus: "${moved}"`);
     const next = await reader.hear('Down', () => reader.key('Down'));
     expect(next && !/navigation|regenai home/i.test(next), 'the reading position did not move past the navigation');
   },
@@ -90,7 +92,8 @@ export const steps = {
     expect(/\d+ tools? to explore/i.test(pressed), 'the number of remaining products was not announced');
   },
   '8 assistant': async (reader, expect) => {
-    await reader.open('/');
+    // Not the home page: its 3D scene can crash the browser of a machine without a graphics card.
+    await reader.open('/help');
     const opened = await reader.hear('open the assistant', () =>
       focusAndPress(reader, reader.page.locator('.support-launcher'), 'Enter'), 5000);
     expect(/dialog/i.test(opened), 'the dialog was not announced');
