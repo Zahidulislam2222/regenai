@@ -11,7 +11,9 @@ function hostOf(value: string): string | null {
  * The host is compared exactly: a look-alike such as `store.example.evil.test`
  * must never be treated as this store.
  */
-export function menuPath(url: string, ownHosts: string[]): string {
+export function menuPath(value: string, ownHosts: string[]): string {
+  // Browsers drop these characters, which would turn "/<tab>/host" into "//host".
+  const url = value.replace(/[\t\n\r]/g, '');
   // Browsers read "//host" and "/\\host" as another site, so a path keeps one leading slash.
   if (/^[/\\]/.test(url)) return url.replace(/^[/\\]+/, '/');
   let target;

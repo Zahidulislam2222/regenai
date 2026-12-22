@@ -31,6 +31,7 @@ const ROUTES: [string, number][] = [
   ['/policies/privacy', 200],
   ['/cart', 200],
   ['/search?q=roller', 200],
+  ['/pages/styleguide', 200],
   ['/not-a-page', 404],
 ];
 
