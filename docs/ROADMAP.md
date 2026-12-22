@@ -16,8 +16,8 @@ Delivery follows ten phases strictly in order; one phase closes before the next 
 | 6 | Merchant platform: remote database, install, webhooks, Functions | Finished 2026-12-22 |
 | 7 | Selected commercial features and recommendations | Finished 2026-12-22; the other rows deferred by the owner |
 | 8 | Security, privacy and accessibility | Finished 2026-12-22 |
-| 9 | Operations, recovery and scale proof | Finished 2026-12-22; the 30-day uptime window starts with the merge |
-| 10 | Release and handoff | Released 2026-12-22; pull request 21 waits for its merge |
+| 9 | Operations, recovery and scale proof | Finished 2026-12-22; the 30-day uptime window starts with the first scheduled run |
+| 10 | Release and handoff | Finished 2026-12-22 |
 
 The two checks carried forward from phases 1 and 2 are done: the independent storefront review in phase 3 and the screen-reader check in phase 8.
 

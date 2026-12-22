@@ -40,7 +40,7 @@ Updated 2026-12-22. One row per claim: where the control lives, which check prov
 | The database can be upgraded from the deployed version | `store.py` | `tests/test_database_recovery.py` with the schema of 2026-12-12 | Pass, 2026-12-22 | |
 | The live site can go back to the previous release | Versioned release folders | Live drill, sampled from outside | 45 s; storefront 5 s and assistant 7 s without an answer, 2026-12-22 | One drill, little traffic |
 | The assistant's data survives a lost server | `backup.py` and a daily pull to another computer | Pull and test restore of a live copy; documented recovery run in the release image | Pass, 2026-12-22 | Up to 24 hours of data can be missing; recovery on a new server not tried |
-| An outage opens one alert, and recovery closes it | `.github/workflows/uptime.yml` | `scripts/uptime-probe.test.mjs`; a dead address twice, then the live site | One alert for two failures, emailed within a minute, closed on recovery, 2026-12-22 | The ten-minute schedule starts when the workflow is on `main` |
+| An outage opens one alert, and recovery closes it | `.github/workflows/uptime.yml` | `scripts/uptime-probe.test.mjs`; a dead address twice, then the live site | One alert for two failures, emailed within a minute, closed on recovery, 2026-12-22 | No uptime figure before the 30-day window ends |
 | Two storefront copies share the traffic and survive the loss of one | `deploy/local-scale` | `scripts/load-smoke.sh` | 111 requests, 0 failed, p95 49 ms, 2026-12-22 | One computer, 2 requests per second; no capacity figure |
 | The merchant database can be restored | Cloudflare D1, staging | Export restored locally with equal row counts in 27 s; a deliberate deletion undone in 5 s | Pass, 2026-12-22 | Small synthetic data |
 
@@ -49,7 +49,7 @@ Updated 2026-12-22. One row per claim: where the control lives, which check prov
 | Claim | Source | Check | Result | Limits |
 |---|---|---|---|---|
 | Written thresholds for answers, refusals and refunds are met | `services/assistant/tests/evals` | Offline evaluation in CI | Pass, 2026-12-22 | A scripted stand-in for the model |
-| The real model meets them too | Same cases | Capped paid run | Met on manual reading, 2026-12-12, through OpenRouter | Not repeated with Anthropic as the direct provider: the account has no credit |
+| The real model meets them too | Same cases | Capped paid run | Met on manual reading, 2026-12-12 through OpenRouter and 2026-12-22 with Anthropic directly | The automatic grader alone does not pass: it takes honest sentences such as "I can't confirm that a refund was issued" for claims. The 2026-12-22 answers were read by the AI agent that built the project, not by a person |
 | When the first provider fails, the second answers | `providers.py` | `tests/test_model_providers.py`; two cases with the real services | Pass, 2026-12-22 | |
 
 ## Not claimed
