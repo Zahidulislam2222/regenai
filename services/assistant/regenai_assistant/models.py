@@ -49,6 +49,11 @@ class DecisionRequest(StrictModel):
     version: int = Field(ge=1)
 
 
+class ReconcileRequest(StrictModel):
+    outcome: Literal["happened", "did_not_happen"]
+    version: int = Field(ge=1)
+
+
 class Recommendation(StrictModel):
     action: Literal["refund", "reply", "handoff"]
     amount_cents: int = Field(ge=0)

@@ -240,6 +240,39 @@ class Store:
             },
         )
 
+    def reconcile_action(self, ticket_id: str, version: int, outcome: str) -> dict:
+        """The owner compared Shopify and the inbox with a held ticket and says what is true."""
+        with self.db() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute(
+                "SELECT * FROM records WHERE scope='merchant' AND kind='ticket' AND id=?",
+                (ticket_id,),
+            ).fetchone()
+            if row is None:
+                raise KeyError("Ticket not found")
+            ticket = self.decrypt(row["data"])
+            if row["version"] != version or ticket["state"] != "needs_reconciliation":
+                raise Conflict("Only a held ticket in its current version can be closed")
+            # "rejected" allows a new recommendation; that one reads the order from Shopify again.
+            ticket["state"] = "completed" if outcome == "happened" else "rejected"
+            now = time.time()
+            db.execute(
+                "UPDATE records SET data=?,version=version+1,updated=? "
+                "WHERE scope='merchant' AND kind='ticket' AND id=?",
+                (self.encrypt(ticket), now, ticket_id),
+            )
+            db.execute("DELETE FROM action_locks WHERE ticket_id=?", (ticket_id,))
+            event = {
+                "event": "live_action_reconciled",
+                "detail": {"ticket": ticket_id, "outcome": outcome, "version": version},
+                "time": now,
+            }
+            db.execute(
+                "INSERT INTO records VALUES (?,?,?,?,?,?)",
+                ("merchant", "audit", secrets.token_hex(16), self.encrypt(event), 1, now),
+            )
+        return {**ticket, "id": ticket_id, "version": version + 1}
+
     def hold_interrupted_actions(self) -> None:
         """Run before this process starts any live action: then an "executing" ticket was cut
         off, and a finished ticket that still locks its order only missed the release."""

@@ -78,7 +78,13 @@
     "text_61": "Service online",
     "text_62": "Connection needs attention",
     "text_63": "Support ticket",
-    "text_64": "Recorded in the workspace audit"
+    "text_64": "Recorded in the workspace audit",
+    "text_65": "It happened",
+    "text_66": "It did not happen",
+    "text_67": "This action did not finish cleanly. Compare the refunds of this order in Shopify and the sent mail in the inbox before you choose.",
+    "text_68": "Close this ticket as done? Choose this only if Shopify shows the refund and you have written to the customer.",
+    "text_69": "Allow a new recommendation? Choose this only if Shopify shows no refund and no reply was sent. Otherwise the customer could be paid twice.",
+    "text_70": "Recorded. The order is free again."
   },
   "contact_label": "Contact a person",
   "disclosure": "Review recommendations before approving. Live refunds and email sending are disabled.",

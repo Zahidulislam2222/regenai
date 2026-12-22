@@ -85,6 +85,15 @@ function renderTickets() {
       },'primary'));
       actions.append(actionButton('Reject', async () => {await api('tickets/' + encodeURIComponent(ticket.id) + '/decision','POST',{decision:'reject',version:ticket.version}); await refresh(); notify(ui.text_18);},'danger'));
     }
+    if (ticket.state === 'needs_reconciliation' && workspace.role === 'owner') {
+      card.append(node('p', ui.text_67, 'execution'));
+      for (const [outcome, label, question] of [['happened', ui.text_65, ui.text_68], ['did_not_happen', ui.text_66, ui.text_69]]) {
+        actions.append(actionButton(label, async () => {
+          if (!confirm(question)) return;
+          await api('tickets/' + encodeURIComponent(ticket.id) + '/reconcile','POST',{outcome,version:ticket.version}); await refresh(); notify(ui.text_70);
+        }));
+      }
+    }
     actions.append(actionButton(ui.text_19, async () => {download('support-handoff.json',await api('tickets/' + encodeURIComponent(ticket.id) + '/handoff')); notify(ui.text_20);},'quiet'));
     card.append(actions); list.append(card);
   }

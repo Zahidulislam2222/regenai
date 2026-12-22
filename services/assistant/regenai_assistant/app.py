@@ -29,6 +29,7 @@ from .models import (
     ExamplesRequest,
     LoginRequest,
     MemoryRequest,
+    ReconcileRequest,
     Rulebook,
     ScheduleRequest,
     SetupEntry,
@@ -427,6 +428,12 @@ def create_app(settings: Settings | None = None, run_worker: bool = True) -> Fas
         if current["role"] == "owner":
             return await integrations.execute(ticket_id, value.version, value.decision)
         return workflow.decide_demo(current["scope"], ticket_id, value.version, value.decision)
+
+    @app.post(base + "/api/tickets/{ticket_id}/reconcile")
+    def reconcile(ticket_id: str, value: ReconcileRequest, current: Actor) -> dict:
+        if current["role"] != "owner":
+            raise HTTPException(403, "Closing a held action requires owner access")
+        return store.reconcile_action(ticket_id, value.version, value.outcome)
 
     @app.get(base + "/api/tickets/{ticket_id}/handoff")
     def handoff(ticket_id: str, current: Actor) -> dict:

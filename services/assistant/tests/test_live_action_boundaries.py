@@ -241,3 +241,33 @@ async def test_no_live_action_starts_until_cut_off_ones_are_settled(settings, mo
         assert app.state.store.get("merchant", "ticket", ticket["id"])["state"] == (
             "awaiting_approval"
         )
+
+
+@pytest.mark.parametrize("outcome", ["happened", "did_not_happen"])
+async def test_the_owner_closes_a_held_action_once(
+    session: TestClient, settings, monkeypatch, outcome: str
+) -> None:
+    ticket, order = await prepared(session)
+    adapters, store = session.app.state.integrations, session.app.state.store
+    monkeypatch.setattr(adapters, "lookup_order", AsyncMock(return_value=order))
+    monkeypatch.setattr(adapters, "verify_recipient", AsyncMock(return_value={}))
+    monkeypatch.setattr(adapters, "graphql", AsyncMock(side_effect=ConnectionError("lost")))
+    with pytest.raises(ConnectionError):
+        await adapters.execute(ticket["id"], ticket["version"], "approve")
+    held = store.get("merchant", "ticket", ticket["id"])
+    path = settings.base_path + "/api/tickets/" + ticket["id"]
+    body = {"outcome": outcome, "version": held["version"]}
+    assert session.post(path + "/reconcile", json=body).status_code == 403
+    password = settings.owner_password.get_secret_value()
+    assert session.post(settings.base_path + "/api/login", json={"password": password}).is_success
+    assert session.post(path + "/recommend", json={"use_ai": False}).status_code == 409
+    stale = {**body, "version": held["version"] - 1}
+    assert session.post(path + "/reconcile", json=stale).status_code == 409
+    assert session.post(path + "/reconcile", json=body).status_code == 200
+    assert session.post(path + "/reconcile", json=body).status_code == 409
+    with store.db() as db:
+        assert db.execute("SELECT COUNT(*) FROM action_locks").fetchone()[0] == 0
+    events = [e for e in store.list("merchant", "audit") if e["event"] == "live_action_reconciled"]
+    assert [e["detail"]["outcome"] for e in events] == [outcome]
+    again = session.post(path + "/recommend", json={"use_ai": False}).status_code
+    assert again == (409 if outcome == "happened" else 200)

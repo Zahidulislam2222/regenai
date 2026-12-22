@@ -8,6 +8,15 @@ Shopify support-app token renewal and Gmail offline-grant refresh, dedicated-lab
 
 Install `python -m pip install -e '.[dev]'` in a private virtual environment. Copy `.env.example` to a private environment file, generate a Fernet key and distinct owner/operator/MCP credentials, configure origin and database path, and select the model/pricing before enabling AI. All runtime values pass through `regenai_assistant/config.py`; prompts, policy and connector data are maintained package files.
 
+Each credential must differ from the others: the owner password needs at least 16 characters, the operator and MCP tokens at least 32. Create them locally and paste them into the private file:
+
+```bash
+python -m venv .venv                 # then activate it: .venv/Scripts/activate or . .venv/bin/activate
+python -m pip install -e '.[dev]' python-dotenv
+python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"   # encryption key
+python -c "import secrets; print(secrets.token_urlsafe(32))"                                # run once per credential
+```
+
 Launch from the service directory with `python -m dotenv -f .env run -- regenai-assistant` after installing the optional environment-file helper, or have your process manager inject the environment and run `regenai-assistant`. The helper is not a production dependency. Keep secrets out of command arguments and logs.
 
 ## Verification
