@@ -8,8 +8,11 @@ on:
   workflow_dispatch:
     inputs:
       origin:
-        description: 'Address to check. Use an address that does not answer to test the alert.'
-        default: 'https://regenai.zahidul-islam.com'
+        description: 'Leave empty for the live site. Another address uses its own test alert.'
+        required: false
+
+env:
+  LIVE_ORIGIN: https://regenai.zahidul-islam.com
 
 permissions:
   contents: read
@@ -29,7 +32,7 @@ jobs:
         id: probe
         continue-on-error: true
         env:
-          UPTIME_ORIGIN: ${{ inputs.origin || 'https://regenai.zahidul-islam.com' }}
+          UPTIME_ORIGIN: ${{ inputs.origin || env.LIVE_ORIGIN }}
         run: node .github/scripts/uptime-probe.mjs
       - name: Open or close the alert
         env:
@@ -37,11 +40,15 @@ jobs:
           GH_REPO: ${{ github.repository }}
           OUTCOME: ${{ steps.probe.outcome }}
           REPORT: ${{ steps.probe.outputs.report }}
+          CUSTOM_ORIGIN: ${{ inputs.origin }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
           title='uptime alert: the live site is not answering correctly'
-          open="$(gh issue list --state open --search "in:title \"$title\"" --json number --jq '.[0].number // empty')"
+          # A manual check of another address must neither open nor close the real alert.
+          if [ -n "$CUSTOM_ORIGIN" ]; then title='uptime alert test: another address is not answering correctly'; fi
+          open="$(gh issue list --state open --author "app/github-actions" --limit 100 --json number,title \
+            | TITLE="$title" jq -r '[.[] | select(.title == env.TITLE)][0].number // empty')"
           if [ "$OUTCOME" != success ]; then
             body="$(printf '%s\n\n%s\n' "$REPORT" "$RUN_URL")"
             if [ -z "$open" ]; then gh issue create --title "$title" --body "$body"; fi

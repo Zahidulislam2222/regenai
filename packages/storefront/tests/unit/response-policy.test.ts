@@ -12,9 +12,11 @@ describe('menu links', () => {
     expect(menuPath('/policies/privacy', own)).toBe('/policies/privacy');
     // Never a link that leaves the site while looking like a path.
     expect(menuPath('https://shop.example.test//evil.test/x', own)).toBe('/evil.test/x');
+    expect(menuPath('//evil.test/x', own)).toBe('/evil.test/x');
+    expect(menuPath('/\\evil.test/x', own)).toBe('/evil.test/x');
     for (const whole of ['mailto:help@shop.example.test', 'shop.example.test/x', 'tel:123']) expect(menuPath(whole, own)).toBe(whole);
     for (const other of ['https://regenai.example.test.evil.test/x', 'https://evil.test/regenai.example.test',
-      'https://evil.test/?u=https://shop.example.test', '//evil.test/x', 'https://x.myshopify.com.evil.test/']) {
+      'https://evil.test/?u=https://shop.example.test', 'https://x.myshopify.com.evil.test/']) {
       expect(menuPath(other, own)).toBe(other);
     }
   });

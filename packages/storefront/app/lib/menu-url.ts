@@ -12,7 +12,8 @@ function hostOf(value: string): string | null {
  * must never be treated as this store.
  */
 export function menuPath(url: string, ownHosts: string[]): string {
-  if (url.startsWith('/') && !url.startsWith('//')) return url;
+  // Browsers read "//host" and "/\\host" as another site, so a path keeps one leading slash.
+  if (/^[/\\]/.test(url)) return url.replace(/^[/\\]+/, '/');
   let target;
   try {
     target = new URL(url);

@@ -40,11 +40,15 @@ function GiftNoteFields({note, maxLength, busy}: {note: string; maxLength: numbe
   const [text, setText] = useState(note);
   // The text last sent. Shopify may hold it trimmed, and the box then follows.
   const sent = useRef<string | null>(null);
+  const stored = useRef(note);
   useEffect(() => {
     if (busy) { sent.current = text; return; }
-    if (sent.current !== null && sent.current.trim() === note.trim() && text === sent.current) setText(note);
+    const saved = sent.current !== null && sent.current.trim() === note.trim() && text === sent.current;
+    // Untouched text follows a note changed in another tab, so saving cannot undo that change.
+    if (saved || text === stored.current) setText(note);
     sent.current = null;
-    // Only the end of a save may change the text, never typing.
+    stored.current = note;
+    // Only a save or a newer stored note may change the text, never typing.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [busy, note]);
   return (

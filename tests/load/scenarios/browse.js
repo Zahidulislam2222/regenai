@@ -9,7 +9,9 @@ const profile = JSON.parse(open('../profiles/local-smoke.json'));
 const servedByA = new Counter('served_by_a');
 const servedByB = new Counter('served_by_b');
 const target = __ENV.TARGET;
-const {run, ceilings, routes, thresholds} = profile;
+const {run, routes, thresholds} = profile;
+// Authorized in PROJECT_PLAN.md (S01). Raising them needs the owner's decision, not a profile edit.
+const ceilings = {vus: 5, starts_per_second: 2, seconds: 60, requests: 120};
 
 if (!/^http:\/\/balancer:\d+$/.test(target || '')) throw new Error('Only the local balancer may be tested');
 if (!(run.vus <= ceilings.vus && run.starts_per_second <= ceilings.starts_per_second &&

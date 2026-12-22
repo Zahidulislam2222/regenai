@@ -13,6 +13,8 @@ trap 'compose down --timeout 5 >/dev/null 2>&1 || true' EXIT
 rm -f "$LOAD_OUTPUT/summary.json"
 
 compose up -d --wait balancer
+# The same command must reach the storefront, or a failure outside proves nothing.
+compose exec -T balancer wget -q -T 5 -O /dev/null http://storefront-a:3001/readyz
 compose exec -T balancer wget -q -T 5 -O /dev/null https://example.com 2>/dev/null &&
   { echo "The test network can reach the internet" >&2; exit 1; }
 

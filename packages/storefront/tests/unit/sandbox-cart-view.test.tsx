@@ -90,6 +90,24 @@ describe('sandbox cart view', () => {
     expect(document.activeElement).toBe(save);
   });
 
+  it('follows a note changed in another tab unless the visitor is editing', async () => {
+    let change = (_: string) => undefined as void;
+    function Page() {
+      const [note, setNote] = useState('First');
+      change = setNote;
+      return <ShopifySandboxCartView cart={{...cart, note} as never} checkoutUrl={null}
+        maxLineQuantity={4} maxTotalQuantity={12} maxNoteLength={250} />;
+    }
+    const Stub = createRoutesStub([{path: '/cart', Component: Page}]);
+    render(<Stub initialEntries={['/cart']} />);
+    const box = await screen.findByLabelText<HTMLTextAreaElement>(accountCopy.giftNote.label);
+    act(() => change('From another tab'));
+    expect(box.value).toBe('From another tab');
+    fireEvent.change(box, {target: {value: 'Mine'}});
+    act(() => change('Third'));
+    expect(box.value).toBe('Mine');
+  });
+
   it('moves focus to the heading when a line disappears', async () => {
     const view = (nodes: unknown[]) => <ShopifySandboxCartView cart={{...cart, lines: {nodes}} as never}
       checkoutUrl={null} maxLineQuantity={4} maxTotalQuantity={12} maxNoteLength={250} />;

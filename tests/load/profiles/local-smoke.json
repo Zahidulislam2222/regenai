@@ -2,8 +2,7 @@
   "profile_id": "local-smoke",
   "revision": 1,
   "date": "2026-12-22",
-  "rationale": "Candidate mix from docs/WORKLOAD-CONTRACT.md. The ceilings are the ones PROJECT_PLAN.md authorizes for local runs.",
-  "ceilings": {"vus": 5, "starts_per_second": 2, "seconds": 60, "requests": 120},
+  "rationale": "Candidate mix from docs/WORKLOAD-CONTRACT.md. The scenario refuses a profile above the ceilings PROJECT_PLAN.md authorizes for local runs.",
   "run": {"vus": 5, "starts_per_second": 2, "seconds": 55},
   "routes": [
     {"name": "home", "path": "/", "weight": 15, "contains": "RegenAI"},
