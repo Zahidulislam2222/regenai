@@ -8,7 +8,7 @@
 |---|---|
 | Live site | Storefront and assistant released together after a trial on a copy of the live data: 184 files match, 13 of 13 server checks pass, assistant data unchanged. Rolled back and forward again as a drill: 45 seconds back, 5 seconds without a shop page |
 | Staging site | Same storefront image, with customer accounts switched on: 160 files match, 14 of 14 checks pass |
-| Assistant | 282 tests, lint, types and security scan pass. Anthropic is the first provider and OpenRouter the fallback; the fallback answers today because the Anthropic account has no credit |
+| Assistant | 297 tests, lint, types and security scan pass (282 in the live release; the 15 later ones cover closing a failed refund, which reaches the live site with the next release). Anthropic is the first provider and OpenRouter the fallback; the fallback answers today because the Anthropic account has no credit |
 | Storefront | 255 tests pass, one Windows-only skip; types, lint and build pass; accessibility scans pass in both catalogue modes |
 | Merchant app | Isolated staging Worker and database. Shop A could not read, change or export the data of shop B with signed test shops. Bad signatures, forged sessions and replayed sign-ins were refused |
 | Recovery | Encrypted copy every 15 minutes, one a day on another computer with an automatic test restore |

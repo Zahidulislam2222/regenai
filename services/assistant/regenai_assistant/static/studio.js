@@ -89,8 +89,9 @@ function renderTickets() {
     }
     if (ticket.state === 'needs_reconciliation' && workspace.role === 'owner') {
       card.append(node('p', ui.text_67, 'execution'));
+      if (ticket.execution?.refund && !ticket.execution.message) card.append(node('p', ui.text_71, 'execution'));
       for (const [outcome, label, question] of [['happened', ui.text_65, ui.text_68], ['did_not_happen', ui.text_66, ui.text_69]]) {
-        if (outcome === 'did_not_happen' && receipts.length) continue;
+        if (outcome === 'did_not_happen' && ticket.execution?.message) continue;
         actions.append(actionButton(label, async () => {
           if (!confirm(question)) return;
           await api('tickets/' + encodeURIComponent(ticket.id) + '/reconcile','POST',{outcome,version:ticket.version}); await refresh(); notify(ui.text_70);

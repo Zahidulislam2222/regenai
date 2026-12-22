@@ -1,3 +1,5 @@
+import asyncio
+import json
 import sqlite3
 from unittest.mock import AsyncMock
 
@@ -297,3 +299,141 @@ async def test_a_saved_receipt_rules_out_did_not_happen_and_stays_with_its_attem
     )
     rules = session.app.state.workflow.rulebook("merchant")
     assert "execution" not in store.claim_action({**old, "id": "t2"}, order, rules)
+
+
+def refund_with(*statuses: str) -> dict:
+    nodes = [{"kind": "REFUND", "status": status} for status in statuses]
+    return {"refund": {"transactions": {"nodes": nodes}}}
+
+
+@pytest.mark.parametrize(
+    ("answer", "allowed"),
+    [
+        (refund_with("FAILURE"), True),
+        (refund_with("PENDING"), False),
+        (refund_with("SUCCESS"), False),
+        (refund_with("ERROR"), False),
+        (refund_with("UNKNOWN"), False),
+        (refund_with("FAILURE", "SUCCESS"), False),
+        (refund_with(), False),
+        ({"refund": None}, False),
+        ({"refund": {"transactions": {"nodes": [None]}}}, False),
+        (ConnectionError("lost"), False),
+    ],
+)
+async def test_only_a_refund_shopify_reports_as_failed_allows_a_new_attempt(
+    session: TestClient, settings, monkeypatch, answer, allowed: bool
+) -> None:
+    ticket, order = await prepared(session)
+    adapters, store = session.app.state.integrations, session.app.state.store
+    monkeypatch.setattr(adapters, "lookup_order", AsyncMock(return_value=order))
+    monkeypatch.setattr(adapters, "verify_recipient", AsyncMock(return_value={}))
+    send = AsyncMock()
+    monkeypatch.setattr(adapters, "send_reply", send)
+    created = json.loads(json.dumps(REFUNDED))
+    created["refundCreate"]["refund"]["transactions"]["nodes"][0]["status"] = "PENDING"
+    monkeypatch.setattr(adapters, "graphql", AsyncMock(return_value=created))
+    with pytest.raises(ConnectionError):
+        await adapters.execute(ticket["id"], ticket["version"], "approve")
+    send.assert_not_awaited()
+    held = store.get("merchant", "ticket", ticket["id"])
+    lookup = AsyncMock(side_effect=[answer])
+    monkeypatch.setattr(adapters, "graphql", lookup)
+    password = settings.owner_password.get_secret_value()
+    assert session.post(settings.base_path + "/api/login", json={"password": password}).is_success
+    path = settings.base_path + "/api/tickets/" + ticket["id"]
+    body = {"outcome": "did_not_happen", "version": held["version"]}
+    stale = {**body, "version": held["version"] - 1}
+    assert session.post(path + "/reconcile", json=stale).status_code == 409
+    lookup.assert_not_awaited()
+    response = session.post(path + "/reconcile", json=body)
+    assert lookup.await_args.args[1] == {"id": "test-refund-receipt"}
+    after = store.get("merchant", "ticket", ticket["id"])
+    with store.db() as db:
+        locks = db.execute("SELECT COUNT(*) FROM action_locks").fetchone()[0]
+    if not allowed:
+        assert response.status_code >= 400
+        assert (after, locks) == (held, 1)
+        return
+    assert response.status_code == 200
+    assert (after["state"], locks) == ("rejected", 0)
+    assert "execution" not in after
+    events = [e for e in store.list("merchant", "audit") if e["event"] == "live_action_reconciled"]
+    assert events[0]["detail"]["refund"] == "test-refund-receipt"
+    # The next attempt needs a new recommendation and a new approval, with a new key.
+    assert session.post(path + "/recommend", json={"use_ai": False}).status_code == 200
+
+
+async def held_ticket(session: TestClient, monkeypatch, execution: dict) -> dict:
+    """A ticket held after a cut-off refund, with the receipts the test needs."""
+    ticket, order = await prepared(session)
+    adapters, store = session.app.state.integrations, session.app.state.store
+    monkeypatch.setattr(adapters, "lookup_order", AsyncMock(return_value=order))
+    monkeypatch.setattr(adapters, "verify_recipient", AsyncMock(return_value={}))
+    monkeypatch.setattr(adapters, "graphql", AsyncMock(side_effect=ConnectionError("lost")))
+    with pytest.raises(ConnectionError):
+        await adapters.execute(ticket["id"], ticket["version"], "approve")
+    held = store.get("merchant", "ticket", ticket["id"])
+    changed = {**held, "execution": {**held["execution"], **execution}}
+    return store.put("merchant", "ticket", held["id"], changed, held["version"])
+
+
+@pytest.mark.parametrize("refund", [None, "refund-1"])
+async def test_a_sent_reply_always_rules_out_a_new_attempt(
+    session: TestClient, monkeypatch, refund: str | None
+) -> None:
+    held = await held_ticket(session, monkeypatch, {"refund": refund, "message": "mail-1"})
+    adapters, store = session.app.state.integrations, session.app.state.store
+    lookup = AsyncMock(return_value=refund_with("FAILURE"))
+    monkeypatch.setattr(adapters, "graphql", lookup)
+    with pytest.raises(Conflict, match="receipt"):
+        await adapters.reconcile(held["id"], held["version"], "did_not_happen")
+    lookup.assert_not_awaited()
+    with pytest.raises(Conflict, match="receipt"):
+        store.reconcile_action(held["id"], held["version"], "did_not_happen", refund)
+    assert store.get("merchant", "ticket", held["id"]) == held
+
+
+async def test_parallel_and_overtaken_closings_change_the_ticket_once(
+    session: TestClient, monkeypatch
+) -> None:
+    held = await held_ticket(session, monkeypatch, {"refund": "refund-1"})
+    adapters, store = session.app.state.integrations, session.app.state.store
+
+    async def slow(*_: object) -> dict:
+        await asyncio.sleep(0.05)
+        return refund_with("FAILURE")
+
+    monkeypatch.setattr(adapters, "graphql", slow)
+    calls = [adapters.reconcile(held["id"], held["version"], "did_not_happen") for _ in range(3)]
+    results = await asyncio.gather(*calls, return_exceptions=True)
+    assert sum(isinstance(r, dict) for r in results) == 1
+    assert sum(isinstance(r, Conflict) for r in results) == 2
+    events = [e for e in store.list("merchant", "audit") if e["event"] == "live_action_reconciled"]
+    assert len(events) == 1
+
+
+async def test_a_ticket_changed_during_the_shopify_read_is_not_closed(
+    session: TestClient, monkeypatch
+) -> None:
+    held = await held_ticket(session, monkeypatch, {"refund": "refund-1"})
+    adapters, store = session.app.state.integrations, session.app.state.store
+
+    async def overtaken(*_: object) -> dict:
+        store.put("merchant", "ticket", held["id"], held, held["version"])
+        return refund_with("FAILURE")
+
+    monkeypatch.setattr(adapters, "graphql", overtaken)
+    with pytest.raises(Conflict):
+        await adapters.reconcile(held["id"], held["version"], "did_not_happen")
+    assert store.get("merchant", "ticket", held["id"])["state"] == "needs_reconciliation"
+
+
+async def test_a_shopify_answer_without_data_is_a_connection_problem(
+    session: TestClient, monkeypatch
+) -> None:
+    adapters = session.app.state.integrations
+    for answer in ({}, {"data": None}):
+        monkeypatch.setattr(adapters, "request", AsyncMock(return_value=answer))
+        with pytest.raises(ConnectionError):
+            await adapters.refund_failed("refund-1")

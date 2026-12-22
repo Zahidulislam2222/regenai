@@ -430,10 +430,10 @@ def create_app(settings: Settings | None = None, run_worker: bool = True) -> Fas
         return workflow.decide_demo(current["scope"], ticket_id, value.version, value.decision)
 
     @app.post(base + "/api/tickets/{ticket_id}/reconcile")
-    def reconcile(ticket_id: str, value: ReconcileRequest, current: Actor) -> dict:
+    async def reconcile(ticket_id: str, value: ReconcileRequest, current: Actor) -> dict:
         if current["role"] != "owner":
             raise HTTPException(403, "Closing a held action requires owner access")
-        return store.reconcile_action(ticket_id, value.version, value.outcome)
+        return await integrations.reconcile(ticket_id, value.version, value.outcome)
 
     @app.get(base + "/api/tickets/{ticket_id}/handoff")
     def handoff(ticket_id: str, current: Actor) -> dict:

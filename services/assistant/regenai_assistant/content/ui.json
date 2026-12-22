@@ -83,8 +83,9 @@
     "text_66": "It did not happen",
     "text_67": "This action did not finish cleanly. Compare the refunds of this order in Shopify and the sent mail in the inbox before you choose. If the refund is there but the mail is not, write to the customer yourself and then choose the first button.",
     "text_68": "Close this ticket as done? Choose this only if Shopify shows the refund and you have written to the customer.",
-    "text_69": "Allow a new recommendation? Choose this only if Shopify shows no refund and no reply was sent. Otherwise the customer could be paid twice.",
-    "text_70": "Recorded. The order is free again."
+    "text_69": "Allow a new recommendation? Choose this only if Shopify shows no refund, or a failed one, and no reply was sent. Otherwise the customer could be paid twice.",
+    "text_70": "Recorded. The order is free again.",
+    "text_71": "A refund receipt is saved. The second button asks Shopify about it and works only if that refund failed."
   },
   "contact_label": "Contact a person",
   "disclosure": "Review recommendations before approving. Live refunds and email sending are disabled.",
@@ -101,6 +102,6 @@
     "session_capacity": "Workspace capacity reached. Please try again later.",
     "session_ai_allowance": "This workspace has reached its AI allowance.",
     "storage": "The assistant's storage did not answer in time. Part of this may already be saved, so check before trying again.",
-    "receipt_saved": "A receipt for this action is saved, so it did happen. Close it as done after you have checked the customer's mail."
+    "receipt_saved": "A receipt for this action is saved, and it is not a refund that Shopify reports as failed. If a refund is still pending, wait and try again. If Shopify shows an error or an unknown state, settle the refund in Shopify Admin first. Close the ticket as done once the customer has the money and the reply."
   }
 }

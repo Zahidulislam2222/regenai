@@ -241,8 +241,11 @@ class Store:
             },
         )
 
-    def reconcile_action(self, ticket_id: str, version: int, outcome: str) -> dict:
-        """The owner compared Shopify and the inbox with a held ticket and says what is true."""
+    def reconcile_action(
+        self, ticket_id: str, version: int, outcome: str, failed_refund: str | None = None
+    ) -> dict:
+        """The owner compared Shopify and the inbox with a held ticket and says what is true.
+        `failed_refund` is the saved refund, when Shopify has just reported it as failed."""
         with self.db() as db:
             db.execute("BEGIN IMMEDIATE")
             row = db.execute(
@@ -255,9 +258,13 @@ class Store:
             if row["version"] != version or ticket["state"] != "needs_reconciliation":
                 raise Conflict("Only a held ticket in its current version can be closed")
             receipts = ticket.get("execution") or {}
-            if outcome == "did_not_happen" and (receipts.get("refund") or receipts.get("message")):
-                # A new attempt would pay or write to the customer a second time.
-                raise Conflict(self.public_errors["receipt_saved"])
+            refund = receipts.get("refund")
+            if outcome == "did_not_happen":
+                if receipts.get("message") or (refund and refund != failed_refund):
+                    # A new attempt would pay or write to the customer a second time.
+                    raise Conflict(self.public_errors["receipt_saved"])
+                # The audit keeps the failed refund; the ticket must not show it as a receipt.
+                ticket.pop("execution", None)
             # "rejected" allows a new recommendation; that one reads the order from Shopify again.
             ticket["state"] = "completed" if outcome == "happened" else "rejected"
             now = time.time()
@@ -269,7 +276,12 @@ class Store:
             db.execute("DELETE FROM action_locks WHERE ticket_id=?", (ticket_id,))
             event = {
                 "event": "live_action_reconciled",
-                "detail": {"ticket": ticket_id, "outcome": outcome, "version": version},
+                "detail": {
+                    "ticket": ticket_id,
+                    "outcome": outcome,
+                    "version": version,
+                    "refund": refund,
+                },
                 "time": now,
             }
             db.execute(

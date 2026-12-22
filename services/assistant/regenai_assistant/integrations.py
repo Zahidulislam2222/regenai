@@ -245,6 +245,8 @@ class Integrations:
         )
         if result.get("errors"):
             raise ConnectionError("Shopify query rejected; verify API version and permissions")
+        if not isinstance(result.get("data"), dict):
+            raise ConnectionError("Shopify returned no data")
         return result["data"]
 
     async def check(self, provider: str) -> dict:
@@ -431,6 +433,40 @@ class Integrations:
         if not self.recovered:
             self.store.hold_interrupted_actions()
             self.recovered = True
+
+    async def refund_failed(self, refund_id: str) -> bool:
+        """A refund record alone proves nothing: Shopify may still report its payment as failed.
+        Only a definite failure counts; pending, unknown and missing payments do not."""
+        data = await self.graphql(
+            """query RefundOutcome($id:ID!) { refund(id:$id) {
+              transactions(first:10) { nodes { kind status } } } }""",
+            {"id": refund_id},
+        )
+        payments = ((data.get("refund") or {}).get("transactions") or {}).get("nodes") or []
+        return bool(payments) and all(
+            isinstance(payment, dict)
+            and payment.get("kind") == "REFUND"
+            and payment.get("status") == "FAILURE"
+            for payment in payments
+        )
+
+    async def reconcile(self, ticket_id: str, version: int, outcome: str) -> dict:
+        """Close a held action. A saved refund is read from Shopify again before a new attempt."""
+        ticket = self.store.get("merchant", "ticket", ticket_id)
+        if not ticket:
+            raise KeyError("Ticket not found")
+        receipts = ticket.get("execution") or {}
+        failed = None
+        if (
+            outcome == "did_not_happen"
+            and ticket["state"] == "needs_reconciliation"
+            and ticket["version"] == version
+            and receipts.get("refund")
+            and not receipts.get("message")
+            and await self.refund_failed(receipts["refund"])
+        ):
+            failed = receipts["refund"]
+        return self.store.reconcile_action(ticket_id, version, outcome, failed)
 
     async def execute(self, ticket_id: str, version: int, decision: str) -> dict:
         ticket = self.store.get("merchant", "ticket", ticket_id)
