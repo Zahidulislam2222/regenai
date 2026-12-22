@@ -209,7 +209,8 @@ class Store:
                     ),
                 )
             executing = {
-                **ticket,
+                # A receipt always belongs to the attempt that is running now.
+                **{key: value for key, value in ticket.items() if key != "execution"},
                 "state": "executing",
                 "execution_key": str(
                     uuid.uuid5(uuid.NAMESPACE_OID, ticket["id"] + ":" + str(ticket["version"]))
@@ -253,6 +254,10 @@ class Store:
             ticket = self.decrypt(row["data"])
             if row["version"] != version or ticket["state"] != "needs_reconciliation":
                 raise Conflict("Only a held ticket in its current version can be closed")
+            receipts = ticket.get("execution") or {}
+            if outcome == "did_not_happen" and (receipts.get("refund") or receipts.get("message")):
+                # A new attempt would pay or write to the customer a second time.
+                raise Conflict(self.public_errors["receipt_saved"])
             # "rejected" allows a new recommendation; that one reads the order from Shopify again.
             ticket["state"] = "completed" if outcome == "happened" else "rejected"
             now = time.time()
@@ -285,7 +290,7 @@ class Store:
                 self.finish_action(ticket)
 
     def finish_action(self, ticket: dict) -> None:
-        self.release_action(ticket["id"])
+        # The lock goes last: while it exists, the next start repeats this step.
         self.put(
             "merchant",
             "audit",
@@ -296,6 +301,7 @@ class Store:
                 "time": time.time(),
             },
         )
+        self.release_action(ticket["id"])
 
     def release_action(self, ticket_id: str) -> None:
         with self.db() as db:

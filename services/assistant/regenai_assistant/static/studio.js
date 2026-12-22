@@ -72,7 +72,9 @@ function renderTickets() {
       recommendation.append(node('strong', ui.text_3 + resolution), node('p', rec.reason), node('p', ui.text_4 + rec.reply), node('small', ui.text_5 + (ticket.recommendation_source === 'claude' ? ui.text_6 : 'deterministic policy check') + ' · policy v' + ticket.rulebook_version));
       card.append(recommendation);
     }
-    if (ticket.execution) card.append(node('p', ticket.execution.mode === 'simulation' ? ui.text_7 : ui.text_8, 'execution'));
+    const receipts = ticket.execution && ticket.execution.mode !== 'simulation' ? [ticket.execution.refund, ticket.execution.message].filter(Boolean) : [];
+    if (receipts.length) card.append(node('p', ui.text_8 + ' ' + receipts.join(', '), 'execution'));
+    else if (ticket.execution?.mode === 'simulation') card.append(node('p', ui.text_7, 'execution'));
     const actions = node('div', undefined, 'ticket-actions');
     if (['new','rejected','awaiting_approval','handoff'].includes(ticket.state)) {
       actions.append(actionButton(ui.text_9, async () => {await api('tickets/' + encodeURIComponent(ticket.id) + '/recommend','POST',{use_ai:false}); await refresh(); notify(ui.text_10);}));
@@ -88,6 +90,7 @@ function renderTickets() {
     if (ticket.state === 'needs_reconciliation' && workspace.role === 'owner') {
       card.append(node('p', ui.text_67, 'execution'));
       for (const [outcome, label, question] of [['happened', ui.text_65, ui.text_68], ['did_not_happen', ui.text_66, ui.text_69]]) {
+        if (outcome === 'did_not_happen' && receipts.length) continue;
         actions.append(actionButton(label, async () => {
           if (!confirm(question)) return;
           await api('tickets/' + encodeURIComponent(ticket.id) + '/reconcile','POST',{outcome,version:ticket.version}); await refresh(); notify(ui.text_70);

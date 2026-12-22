@@ -135,6 +135,10 @@ def test_invented_key_names_never_reach_the_audit(session: TestClient, monkeypat
         "Su dinero ya fue reintegrado.",
         "Se reembolsó su pedido.",
         "Su reembolso ya está en camino.",
+        "Hemos cancelado su pedido.",
+        "Ya le hemos enviado un reemplazo.",
+        "Le devolvimos el dinero.",
+        "Reembolsamos 89 USD a su tarjeta ayer.",
     ],
 )
 def test_reply_that_claims_an_action_goes_to_a_person(

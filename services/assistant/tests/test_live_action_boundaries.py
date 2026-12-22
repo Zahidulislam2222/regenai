@@ -218,6 +218,8 @@ async def test_a_failed_lock_release_does_not_report_a_finished_action_as_uncert
     assert done["state"] == "completed" and done["execution"]["message"] == "message-1"
     monkeypatch.setattr(store, "release_action", real)
     store.hold_interrupted_actions()
+    with store.db() as db:
+        assert db.execute("SELECT COUNT(*) FROM action_locks").fetchone()[0] == 0
     audit = store.get("merchant", "audit", done["execution_audit_id"])
     assert audit["event"] == "live_action_completed"
 
@@ -271,3 +273,27 @@ async def test_the_owner_closes_a_held_action_once(
     assert [e["detail"]["outcome"] for e in events] == [outcome]
     again = session.post(path + "/recommend", json={"use_ai": False}).status_code
     assert again == (409 if outcome == "happened" else 200)
+
+
+async def test_a_saved_receipt_rules_out_did_not_happen_and_stays_with_its_attempt(
+    session: TestClient, monkeypatch
+) -> None:
+    ticket, order = await prepared(session)
+    adapters, store = session.app.state.integrations, session.app.state.store
+    monkeypatch.setattr(adapters, "lookup_order", AsyncMock(return_value=order))
+    monkeypatch.setattr(adapters, "verify_recipient", AsyncMock(return_value={}))
+    monkeypatch.setattr(adapters, "graphql", AsyncMock(return_value=REFUNDED))
+    monkeypatch.setattr(adapters, "send_reply", AsyncMock(side_effect=ConnectionError("lost")))
+    with pytest.raises(ConnectionError):
+        await adapters.execute(ticket["id"], ticket["version"], "approve")
+    held = store.get("merchant", "ticket", ticket["id"])
+    assert held["execution"]["refund"] == "test-refund-receipt"
+    with pytest.raises(Conflict, match="receipt"):
+        store.reconcile_action(ticket["id"], held["version"], "did_not_happen")
+    assert store.reconcile_action(ticket["id"], held["version"], "happened")["state"] == "completed"
+    # An old receipt must not follow the ticket into a new attempt.
+    old = store.put(
+        "merchant", "ticket", "t2", {**ticket, "id": "t2", "execution": {"refund": "old"}}
+    )
+    rules = session.app.state.workflow.rulebook("merchant")
+    assert "execution" not in store.claim_action({**old, "id": "t2"}, order, rules)
