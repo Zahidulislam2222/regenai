@@ -1,6 +1,6 @@
 # Hydrogen container deployment
 
-The public storefront uses the Node Hydrogen adapter behind Caddy and Cloudflare. The Python assistant is routed on the same origin. The earlier standalone static artifact is retained for recovery; it is no longer the main application.
+The public storefront uses the Node Hydrogen adapter behind Caddy and Cloudflare. The Python assistant is routed on the same origin. The earlier static storefront is kept as a last fallback.
 
 ## Local build and configuration
 

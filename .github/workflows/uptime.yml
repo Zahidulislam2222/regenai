@@ -4,7 +4,7 @@ name: Uptime check
 # GitHub also emails whoever owns the schedule about the failed run; recovery closes the issue. GitHub may start scheduled runs late or skip some.
 on:
   schedule:
-    - cron: '7,17,27,37,47,57 * * * *'
+    - cron: '4,14,24,34,44,54 * * * *'
   workflow_dispatch:
     inputs:
       origin:

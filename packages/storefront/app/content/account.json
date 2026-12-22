@@ -7,7 +7,7 @@
   },
   "addresses": {
     "title": "Addresses",
-    "intro": "Saved addresses belong to your development-store account and can be offered at test checkout.",
+    "intro": "Saved addresses belong to your RegenAI account and can be offered at checkout.",
     "empty": "No address is saved yet.",
     "unavailable": "Your saved addresses could not be loaded right now.",
     "truncated": "Only the first addresses are listed here.",
@@ -114,7 +114,7 @@
     "exportTruncated": "This account has more records than one download includes.",
     "exportUnavailable": "Your data could not be collected right now. Try again later.",
     "deleteHeading": "Delete your data",
-    "deleteBody": "You can delete saved addresses yourself on the Addresses page. This demonstration has no automatic account deletion and no staffed inbox. To have the account and its test orders erased, ask the project owner through the link on the contact page. A person has to do it in Shopify, and no response time is promised.",
+    "deleteBody": "You can delete saved addresses yourself on the Addresses page. This site has no automatic account deletion and no staffed inbox. To have the account and its test orders erased, ask the project owner through the link on the contact page. A person has to do it in Shopify, and no response time is promised.",
     "deleteAction": "See how to reach the project owner",
     "browserHeading": "Data in this browser",
     "browserBody": "Signing out ends this session and removes the cart from this browser. It does not delete anything stored by Shopify."

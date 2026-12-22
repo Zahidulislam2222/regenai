@@ -65,12 +65,12 @@ export default function AccountRoute() {
   const {isLoggedIn, orders} = useLoaderData<typeof loader>();
   return (
     <section className="page narrow account" aria-labelledby="account-title">
-      <p className="eyebrow">Development store</p>
+      <p className="eyebrow">Your account</p>
       <h1 id="account-title">Account</h1>
       {isLoggedIn ? (
         <>
           <AccountNav />
-          <p>You are signed in to the RegenAI development store.</p>
+          <p>You are signed in to RegenAI.</p>
           {orders && <OrderList orders={orders} />}
           <Form method="post" action="/account/logout">
             <button type="submit" className="button button-outline">Sign out</button>
@@ -78,7 +78,7 @@ export default function AccountRoute() {
         </>
       ) : (
         <>
-          <p>Sign in to the RegenAI development store.</p>
+          <p>Sign in to your RegenAI account.</p>
           <Link to="/account/login" className="button">Sign in</Link>
         </>
       )}

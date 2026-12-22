@@ -8,7 +8,7 @@ Three deployable Rust Functions are compiled to WebAssembly for Shopify's cart a
 | [`b2b-tiered-pricing`](b2b-tiered-pricing/) | `cart.transform.run` | Generates line updates for company-tier and volume pricing; Shopify restricts line updates to Plus stores | 12 |
 | [`delivery-customization`](delivery-customization/) | `cart.delivery-options.transform.run` | Hides express/same-day options for carts containing items flagged as FDA Class II devices; adds "Signature required" to options when any line requires signature delivery | 9 |
 
-Verified 2026-10-03: workspace Rust tests passed, including the separate rule crate. Three deployable Functions passed 2026-01 schema type generation, `wasm32-unknown-unknown` release builds (39–68 KiB), and Shopify CLI local runtime tests with empty and positive prepared inputs. Shopify accepted them in inactive draft app version the existing draft; no version release, install or store-level activation has occurred.
+**Verified 2026-12-22 in Shopify's checkout on a test store:** `cart-contraindication` blocked a labelled product for a labelled customer, and `delivery-customization` hid Express for a labelled product. No order was placed. `b2b-tiered-pricing` is built and tested but not switched on, because it needs a Plus store. All three pass their unit tests and stay well under Shopify's size limit (39 to 68 KiB of 256 KiB).
 
 ## Build
 
@@ -26,10 +26,10 @@ Shopify's [Rust Function guide](https://shopify.dev/docs/apps/build/functions/pr
 
 ## Release boundary
 
-Public ordering remains closed. Do not infer merchant-app installation, Function eligibility or checkout success from a compiled module or inactive draft. Recheck the selected API schema and store capabilities before activation.
+A passing build does not prove that a rule works in a store. Check the API version and the store's plan, then test each rule in a real checkout before switching it on.
 
 ## Before release
 
-- Install and activate the draft only after app credentials and required scopes are reviewed; the current app config requests `read_products` only.
-- Exercise applicable Functions in a real development-store Bogus Gateway checkout. Local runtime success does not prove store activation.
+- Review the app's permissions; the current configuration asks for `read_products` only.
+- Repeat the checkout test on the client's own test store.
 - `cart-contraindication` relies on customer health-related metafields — requires the privacy review in [PRIVACY.md](../../../docs/PRIVACY.md) before use with real customers

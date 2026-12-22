@@ -9,7 +9,7 @@ Report privately through the contact options on the maintainer's [GitHub profile
 Include, where possible:
 
 - the affected component (storefront, merchant app, Shopify Function, deployment configuration, CI)
-- steps to reproduce or a proof of product
+- steps to reproduce or a proof of the problem
 - the impact you believe it has
 - any suggested fix
 
@@ -22,7 +22,7 @@ What to expect:
 | Fix or mitigation for confirmed high/critical issues | as fast as practical; status updates at least every 14 days |
 | Credit | offered in the advisory unless you prefer to stay anonymous |
 
-This is a project project maintained by an individual; there is no bug bounty.
+The project is maintained by one person; there is no bug bounty.
 
 ## Scope
 
@@ -30,7 +30,7 @@ In scope:
 
 - source code in this repository
 - the live application at `https://regenai.zahidul-islam.com`
-- the merchant-app development deployment on `workers.dev` (known gaps are listed in [SECURITY-MODEL.md](docs/SECURITY-MODEL.md#4-known-gaps-and-release-blockers); reports of new issues are welcome)
+- the merchant app's staging deployment (known gaps: [SECURITY-MODEL.md](docs/SECURITY-MODEL.md#4-known-gaps-and-release-blockers))
 - CI/CD workflow configuration in `.github/`
 
 Out of scope:
@@ -38,7 +38,7 @@ Out of scope:
 - Shopify, Cloudflare and GitHub platforms themselves (report to those vendors)
 - denial-of-service or load testing against the live application
 - social engineering, physical attacks, or findings requiring a compromised device
-- automated scanner output without a demonstrated impact
+- automated scanner output without a shown impact
 
 Please test only against your own accounts and data. Do not access, modify or delete other people's data, and stop and report as soon as you confirm an issue.
 

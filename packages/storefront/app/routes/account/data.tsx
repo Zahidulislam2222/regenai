@@ -25,7 +25,7 @@ export async function loader({context}: Route.LoaderArgs) {
 export default function AccountDataRoute() {
   return (
     <section className="page narrow account" aria-labelledby="data-title">
-      <p className="eyebrow">Development store</p>
+      <p className="eyebrow">Your account</p>
       <h1 id="data-title">{copy.title}</h1>
       <AccountNav />
       <h2>{copy.exportHeading}</h2>

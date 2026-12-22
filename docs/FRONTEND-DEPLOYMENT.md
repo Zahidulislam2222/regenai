@@ -1,16 +1,30 @@
-# Frontend and assistant deployment history
+# Release history of the live site
 
-## Current combined release — 2026-10-08
+Newest first. Each section describes the site on its date; older sections are kept as history. How a release works is in [RELEASE.md](RELEASE.md).
+
+## Release — 2026-12-22
+
+Storefront and assistant were released together after a trial on a copy of the live data. All 184 files match the package and 13 of 13 server checks pass; the assistant's data was unchanged. This release brings the screen-reader fixes for chat, finder and search, recommendations by maintained rules, the second AI provider, scheduled backups and the owner step for unclear refunds.
+
+The last release of the day changed only website texts on availability, prices and accounts. It uses the same assistant image and settings, and it ran on staging first. File comparison and server checks passed again.
+
+Earlier the same day the previous release was practised as a rollback: 45 seconds back, with 5 seconds without a shop page. Customer accounts, saved addresses and the data download run on [staging](https://regenai-staging.zahidul-islam.com) only.
+
+## Releases — 2026-12-11 and 2026-12-12
+
+The storefront closed two framework addresses that passed requests on to Shopify; both answer 404 since then. The assistant got a contact route to a person, a clear answer when the model refuses, and stricter handling of text from customers and web pages. Files, images and settings matched their packages, and the assistant's data was unchanged.
+
+## Combined release — 2026-10-08
 
 The main application serves the Shopify-backed Hydrogen storefront and same-origin Python Support Studio. The assistant release adds matching chat/console styling, encrypted memory, owner approvals, handoff, durable jobs, Shopify renewal and Gmail support-label reads. The latest verified release matched 179 packaged source files, 30 Python runtime files, 97 frontend artifacts, three private environment files and two image identities. Public HTTP checks and restart/read persistence passed. AI is bounded; real refund/email remains disabled. [Build status](BUILD-STATUS.md) records the evidence; [RELEASE.md](RELEASE.md) describes both services’ release and recovery. Earlier sections below are dated historical checkpoints.
 
-## Current release — 2026-10-04
+## Release — 2026-10-04
 
 The reviewed Hydrogen storefront is live on [main](https://regenai.zahidul-islam.com) and [staging](https://regenai-staging.zahidul-islam.com). Commit `21e2f0e` includes the approved hero composition plus fixes for responsive hero spacing, reduced-motion controls, Shopify finder copy and search revalidation. The same tested Docker image runs on both hosts. Final local/live checks matched **145/145 main release files** and **144/144 staging release files** plus its archived image; both containers and seven origin routes passed, and cart POST remained HTTP 501. Public browser runs on each host passed motion, finder and search behavior, six mobile/desktop axe scans with zero WCAG A/AA violations or overflow, and ten hero widths with no overlap. The independent source review found no blocking code defect. The products remain project products; public checkout is closed on both hosts, main Account remains closed, and staging Account now exposes a test-only sign-in entry. A complete manual screen-reader journey and live rollback exercise are still due. Older release sections below are historical checkpoints.
 
-Buyer test checkpoint (2026-10-04): a staging-only runtime update enabled the existing Customer Account sign-in entry, with 144/144 local/live file parity plus archived image and no source-image change. Public HTTPS shows staging Account 200 and a Shopify login redirect with PKCE/state and its registered callback; main Account remains 404. Cart POST remains 501 on both. The loopback-only development environment reached Shopify's hosted development-store checkout with a test-only payment gateway, but no order was submitted while explicit approval for an external test-order record is pending. Full buyer login/OTP and logout are not yet verified.
+Buyer test checkpoint (2026-10-04): a staging-only runtime update enabled the existing Customer Account sign-in entry, with 144/144 local/live file parity plus archived image and no source-image change. Public HTTPS shows staging Account 200 and a Shopify login redirect with PKCE/state and its registered callback; main Account remains 404. Cart POST remains 501 on both. The local test environment reached Shopify's hosted checkout of the test store with a test-only payment gateway, but no order was submitted while explicit approval for an external test-order record is pending. Full buyer login/OTP and logout are not yet verified.
 
-## Current Hydrogen storefront — 2026-10-03
+## Hydrogen storefront — 2026-10-03
 
 The main site at **https://regenai.zahidul-islam.com** and staging at **https://regenai-staging.zahidul-islam.com** now run the Shopify-backed Hydrogen frontend. Both show the original Pulse One 3D hero. A fresh connected-browser check after the session-key rotation found the scene ready, a canvas present and normal motion enabled on both homepages; two main-site screenshots showed different model positions. The header motion button can pause the scene, and a reduced-motion browser preference shows a still poster. The owner-reported missing-animation view has not yet been reproduced or identified. Ordering and Account remain disabled.
 

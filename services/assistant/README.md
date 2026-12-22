@@ -2,7 +2,7 @@
 
 Python 3.12 / FastAPI service for the live Hydrogen storefront. Customer chat and Support Studio use the storefront's cream, navy and cobalt palette and local fonts. The service provides encrypted conversation memory, rulebooks, recommendations, version-bound approvals, complete human handoff bundles, setup logs and durable jobs.
 
-Shopify support-app token renewal and Gmail offline-grant refresh, dedicated-label reads and restart persistence have been verified. Gmail uses the existing installed-app client; Google Testing consent can expire after seven days. Two authorized model checks passed Spanish memory/image understanding and the $89 recommendation. Real refunds and outbound customer messages remain disabled until their complete external flow is verified.
+**Status: live.** Claude answers through Anthropic, with OpenRouter as backup. Shopify and Gmail connections, one real refund and one real reply were verified on a test order. Refunds and outgoing email are switched off on the live site until a client's own store has passed the same test. The Gmail permission has to be renewed every seven days until Google verifies the app.
 
 ## Install and configure
 

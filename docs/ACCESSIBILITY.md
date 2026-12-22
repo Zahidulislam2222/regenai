@@ -19,7 +19,7 @@ RegenAI targets **WCAG 2.2 Level AA** ([W3C](https://www.w3.org/TR/WCAG22/)). Th
 | The same scan against the Shopify catalogue, plus the product and cart states | 36 passed | 2026-12-22 |
 | Native 400% browser zoom on seven routes: no horizontal overflow | Pass | 2026-10-03 |
 | Focus stays on the Save button and on the changed control after a cart or account change | Pass (component tests) | 2026-12-22 |
-| Screen reader | **Not done**: needs a person, steps below | |
+| Shopping journey with the real NVDA screen reader, driven by a script | All steps pass | 2026-12-22 |
 
 Tests ran in Chromium/Chrome on desktop. Details: [FRONTEND-REVIEW.md](FRONTEND-REVIEW.md) and [FRONTEND-DEPLOYMENT.md](FRONTEND-DEPLOYMENT.md).
 
@@ -37,7 +37,7 @@ The separate `@regenai/ui` design system (not used by the live application) buil
 - The screen-reader check is a script with the real NVDA on Windows and Chrome. Nobody who depends on a screen reader has tested the site, and JAWS, VoiceOver and TalkBack are untested.
 - No testing in Safari, Firefox or on low-end mobile devices.
 - The Shopify catalogue and cart scan runs only on a developer computer: CI has no store token and uses the fixture build.
-- Checkout is Shopify-hosted and will be assessed separately once integrated.
+- Checkout runs on Shopify and has not been assessed here.
 - Interactive 3D content may be harder to use with some assistive technologies; equivalent product information is provided in text.
 
 ## Screen-reader check

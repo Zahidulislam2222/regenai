@@ -4,7 +4,7 @@ Updated 2026-12-22. Related: [COMPLIANCE.md](COMPLIANCE.md), [SECURITY-MODEL.md]
 
 ## Part A — Current storefront and support service
 
-The main storefront has ordering closed and collects no payment. The same domain also hosts Support Studio and customer AI chat. Support inputs can contain personal information, so the former claim that the site collects no personal data no longer applies.
+The storefront has ordering closed and collects no payment. The same address hosts the support chat and Support Studio, whose messages can contain personal information.
 
 | Data | Current processing | User control |
 | --- | --- | --- |
@@ -23,7 +23,7 @@ Public workspaces are removed under the configured retention policy by scheduled
 
 ### Connected inbox and support orders
 
-Gmail uses the selected account’s delegated read/send grant and a maintained query restricted to the RegenAI Support label, with bounded reads. Connection records are encrypted. Current import proof used an empty label; it does not prove customer-ticket delivery or outbound email. The installed-client grant remains subject to Google Testing expiry after seven days. Revoke/replace grants through the account owner; do not collect client passwords.
+Gmail uses the selected account’s delegated read/send grant and a maintained query restricted to the RegenAI Support label, with bounded reads. Connection records are encrypted. One real test message was imported and answered. Until Google verifies the app, the permission ends after seven days and has to be renewed. Revoke/replace grants through the account owner; do not collect client passwords.
 
 Shopify support reads use a dedicated installed app with order read/write scopes. Protected customer data, historical orders and actual refund behavior require client-specific access review. Sender/order matching does not authorize a model to spend. The configured approval/reconciliation flow remains mandatory.
 
@@ -31,13 +31,13 @@ Shopify support reads use a dedicated installed app with order read/write scopes
 
 Cloudflare and Caddy deliver the site and process network metadata. Hydrogen reads the Shopify catalog. The Python service stores support records. When enabled, model requests go to Anthropic, or through OpenRouter as the fallback, to the explicitly configured upstream model. Requesting restricted provider data collection is not proof of a provider's retention behavior; review the applicable processor terms before handling client data. The provider-by-provider record, with sources and the items that block real customer data, is [ASSISTANT-DATA-HANDLING.md](ASSISTANT-DATA-HANDLING.md). Browser voice processing depends on the browser's service.
 
-The deployed assistant response uses private, no-store, no-transform and a strict Content Security Policy. A public-edge response check found no injected analytics script. This does not establish a complete infrastructure log-retention audit or legal compliance.
+The deployed assistant response uses private, no-store, no-transform and a strict Content Security Policy. A check of the public responses found no added analytics script. The log retention of every provider has not been audited.
 
 Avoid entering passwords, payment details or sensitive health information. The finder provides browsing assistance; sensitive support issues require human review. Full privacy/legal review and verified client consent remain prerequisites for customer operations.
 
 ## Part B — Privacy design for the full platform
 
-When the Hydrogen storefront connects to a real Shopify store, personal data will be processed. These principles are release requirements, not optional features.
+When a client's store opens, orders and accounts bring more personal data. These principles are release requirements, not optional features.
 
 ### Data map (planned)
 
@@ -48,7 +48,7 @@ When the Hydrogen storefront connects to a real Shopify store, personal data wil
 | Cart | Storefront API | Shopify cart; cart ID in a cookie | Shopping | Cart expiry |
 | Recovery-finder answers | Browser | **Not persisted by default** | Product suggestion | Ephemeral; never sent to analytics, logs, email or AI providers |
 | Health-related flags (e.g. contraindications used by the `cart-contraindication` Function) | Customer, only with explicit consent | Shopify customer metafield | Safety check at checkout | Minimised; explicit opt-in; deletable; requires legal review before launch (see below) |
-| Merchant staff session and OAuth token | Shopify OAuth | Merchant app database (encrypted — release blocker SEC-01) | App access | Until uninstall + short grace period |
+| Merchant staff session and OAuth token | Shopify OAuth | Merchant app database, encrypted for one shop | App access | Until uninstall + short grace period |
 | Email-only privacy request contact | Shopify compliance webhook | Merchant app D1, shop-bound AES-GCM ciphertext | Let authorized merchant staff identify and handle a request | Cleared when linked or resolved; all shop rows cleared on shop redaction |
 | Server logs | All requests | Log platform | Security and debugging | Redacted; bounded retention (e.g. 30 days) |
 
@@ -58,7 +58,7 @@ When the Hydrogen storefront connects to a real Shopify store, personal data wil
 2. **Health data is special.** Recovery and wellness answers can reveal health information. Under GDPR Article 9 this can be special-category data, and US laws such as Washington's My Health My Data Act regulate consumer health data outside HIPAA. Any persistence of such data requires explicit consent, a documented purpose, access restriction and a completed legal review.
 3. **No sensitive data in telemetry.** Automated tests must assert that finder answers, health flags and tokens never reach logs, analytics or error reports.
 4. **Consent before optional tracking.** If analytics are added, they stay off until the visitor opts in (EU) and honour opt-out signals such as Global Privacy Control where required (US states).
-5. **Rights handling.** Access, deletion and export requests flow through Shopify's customer privacy tools and the mandatory Shopify privacy webhooks (`customers/data_request`, `customers/redact`, `shop/redact`), which the merchant app must implement before App Store or merchant use.
+5. **Rights handling.** Access, deletion and export requests flow through Shopify's customer privacy tools and the mandatory Shopify privacy webhooks (`customers/data_request`, `customers/redact`, `shop/redact`), which the merchant app handles.
 6. **Processors documented.** Every vendor that receives personal data is listed with its role, location and transfer mechanism before launch.
 
 ### Status
@@ -68,7 +68,7 @@ When the Hydrogen storefront connects to a real Shopify store, personal data wil
 | Assistant data processing and erase controls | **Verified** by source and real HTTP checks; broader infrastructure retention review remains due |
 | Finder answers not persisted | **Verified** in source (in-memory state only) |
 | Telemetry redaction tests | **Built** for the storefront server logger; full coverage planned |
-| Shopify mandatory privacy webhooks | **On staging**: separate database, subscriptions released with the app version, and a delivery sent by Shopify passed the signature check. Shopify's fixed sample names a placeholder shop and is refused as intended, so an accepted delivery needs a real event after the app is installed; merchant release remains blocked until then |
+| Shopify mandatory privacy webhooks | **Verified on staging** with signed messages: each acts once and only on its own shop. Shopify's own privacy message after an uninstall has not been seen yet |
 | Consent management | **Planned** (only needed if optional tracking is added) |
 | Processor register and legal review | **Planned** — required before real customers |
 

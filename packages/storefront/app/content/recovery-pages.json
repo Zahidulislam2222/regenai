@@ -13,8 +13,8 @@
         "Pulse One was modeled in Blender and can be explored interactively in your browser. The render shows a design direction; physical specifications are not yet confirmed."
       ],
       [
-        "A work in progress, openly",
-        "The six products are published to a Shopify development-store channel for testing. Physical stock, fulfillment and real payment are not available."
+        "Where the collection stands",
+        "The six products are original designs in the Shopify catalog behind this site. There is no physical stock yet, and ordering, delivery and payment are not open."
       ]
     ]
   },
@@ -63,15 +63,15 @@
   "delivery": {
     "eyebrow": "DELIVERY & RETURNS / CURRENT AVAILABILITY",
     "title": "Explore freely.",
-    "body": "No physical products are shipped from this product design. Public ordering and real payment are closed.",
+    "body": "Nothing is shipped yet. Public ordering and payment are not open.",
     "sections": [
       [
-        "availability",
-        "Development-store prices and availability support the interface demonstration. They do not confirm physical stock or a real offer for sale."
+        "Availability",
+        "Prices and availability are planned catalog values. They do not confirm physical stock and are not an offer for sale."
       ],
       [
-        "Test checkout",
-        "A local development-store test checkout may be enabled during verification. It is a development environment flow and does not place a real fulfillment order."
+        "Checkout",
+        "The store is built for Shopify's hosted checkout, so card details go to Shopify and never to this site. Checkout stays closed until ordering opens."
       ],
       [
         "Before products go on sale",
@@ -85,12 +85,12 @@
     "body": "The current availability and use of the RegenAI storefront.",
     "sections": [
       [
-        "No real purchase",
-        "Public product pages do not accept a real order or payment. A separately enabled local Shopify checkout is for development-store tests only."
+        "No purchase yet",
+        "Product pages do not accept a real order or payment while ordering is closed."
       ],
       [
         "What the images and prices mean",
-        "Renders, product descriptions and development-store prices show a possible experience. Physical materials, performance, inventory and final commercial pricing have not been verified."
+        "Images are computer renders of original designs, and prices are planned values. Physical materials, performance, stock and final prices have not been verified."
       ],
       [
         "Before retail launch",
@@ -105,7 +105,7 @@
     "sections": [
       [
         "Can I buy these products?",
-        "Not through the public site. The six products are illustrative, and real ordering remains closed. A local development-store test cart may be used during verification."
+        "Not yet. The six products are original designs without physical stock, and public ordering is closed."
       ],
       [
         "What does the finder recommend?",
@@ -117,7 +117,7 @@
       ],
       [
         "Where can I read more?",
-        "Use the Evidence and TERMS OF USE pages for the current availability details, or browse the journal for the design process."
+        "Use the Evidence and Terms of use pages for the current availability details, or browse the journal for the design process."
       ]
     ]
   },

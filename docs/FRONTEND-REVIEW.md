@@ -1,5 +1,7 @@
 # Local frontend review — 2026-09-21
 
+> **Record of 21 September 2026.** It describes the first design preview, before Shopify was connected. Current results are in [BUILD-STATUS.md](BUILD-STATUS.md) and [EVIDENCE.md](EVIDENCE.md).
+
 The local customer frontend is available for owner review. This is not a production-commerce release. Run `npm run dev:frontend` from the repository root, then open http://127.0.0.1:3000. The server uses a strict port; if occupied, stop the old preview or configure `FRONTEND_PORT` using `packages/storefront/preview/.env.example`.
 
 ## Delivered experience

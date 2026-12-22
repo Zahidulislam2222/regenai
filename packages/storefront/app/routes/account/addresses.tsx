@@ -113,7 +113,7 @@ export default function AddressesRoute() {
   const prefix = failed?.intent === 'update' ? 'edit' : 'new';
   return (
     <section className="page narrow account" aria-labelledby="addresses-title">
-      <p className="eyebrow">Development store</p>
+      <p className="eyebrow">Your account</p>
       <h1 id="addresses-title">{copy.title}</h1>
       <AccountNav />
       <p>{copy.intro}</p>

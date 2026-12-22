@@ -5,7 +5,7 @@ These rules add project specifics to the owner's global rules, which stay author
 ## Read at session start
 
 1. Private `memory/MEMORY.md` and the checkpoint it names as current.
-2. `PROJECT_PLAN.md`: the ten-phase table and the phase that is active.
+2. `PROJECT_PLAN.md`: the phases, acceptance rules and scope.
 3. Private `TASKS.md` for task status.
 4. Private `PROJECT-DOSSIER.md`: the summary at the top of sections 1–5; section 2 holds requirements and section 3 the architecture.
 5. `docs/ARCHITECTURE.md` and `DESIGN.md` before changing structure or interface.
@@ -14,7 +14,7 @@ Documents orient; they do not prove current behaviour. Check source and tests, a
 
 ## Phase order
 
-Work follows the ten phases in `PROJECT_PLAN.md`, one at a time and in order. Before a phase starts, list every owner-only action it needs and ask once (rule 26). Inside a phase, record a surprise blocker, keep working on the phase's other tasks and batch questions at the end. A phase closes only when each exit item is Verified or explicitly owner-Deferred (rule 15).
+The ten phases in `PROJECT_PLAN.md` are finished. New work follows the stages in `docs/ROADMAP.md`, one at a time and in order. Before a stage starts, list every owner-only action it needs and ask once (rule 26). Inside a stage, record a surprise blocker, keep working on the phase's other tasks and batch questions at the end. A phase closes only when each exit item is Verified or explicitly owner-Deferred (rule 15).
 
 ## Commands
 
@@ -64,10 +64,10 @@ Run the checks that cover a change after every change (rule 15). A missing tool 
 | Rules | This file and `AGENTS.md` |
 | Tracker | Private `TASKS.md` |
 | Plan and phase gates | `PROJECT_PLAN.md` |
-| Dated evidence | `docs/BUILD-STATUS.md`, derived from the dossier |
+| Dated evidence | `docs/BUILD-STATUS.md` and `docs/EVIDENCE.md`, derived from the dossier |
 
 Update the dossier first, then the derived public documents (rule 11). Update the tracker when a task starts, finishes or blocks, and memory at milestones.
 
 ## Current state
 
-The project is unfinished. Do not infer completion from green unit tests or from older release evidence. The active phase and what remains are in `PROJECT_PLAN.md`.
+The ten phases in `PROJECT_PLAN.md` are finished; the next work is in `docs/ROADMAP.md`. Public ordering, live refunds and outgoing email are off, and uptime, capacity and legal compliance are not proven. Do not infer completion of new work from green unit tests or older release evidence. The detailed task contracts are kept privately in `memory/PROJECT_PLAN-full-20261222.md`.

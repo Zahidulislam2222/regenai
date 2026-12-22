@@ -2,7 +2,16 @@
 
 Updated 2026-12-22. Related: [SCALABILITY.md](SCALABILITY.md), [ARCHITECTURE.md](ARCHITECTURE.md), [SECURITY-MODEL.md](SECURITY-MODEL.md).
 
-> **Status: objectives defined; recovery measured; uptime not yet measured.** The targets below are engineering objectives (SLOs), not a contractual SLA and not observed uptime. An uptime figure will be published only after a full 30-day window of external monitoring.
+> **Status: targets set, recovery measured, uptime not measured yet.** The figures below are engineering targets, not a contract and not an observed result. An uptime percentage is published only after 30 full days of outside monitoring.
+
+**In short**
+
+| Question | Answer |
+|---|---|
+| Target | 99.9% per month, which allows 43 minutes without service. Below 99.0% new features stop until it is fixed |
+| Going back to the previous release | 45 seconds, measured on the live site |
+| Assistant data | Encrypted copy every 15 minutes, one a day outside the server, with an automatic test restore |
+| Largest remaining risk | One server carries the storefront and the assistant. A second independent server comes before any uptime promise |
 
 ## 1. Availability objectives
 
@@ -23,7 +32,7 @@ Why 99.9% and not 99%: 99% allows over seven hours of downtime per month, which 
 
 ### Single-host failure remains an availability risk
 
-Availability of components in series multiplies. *Illustration:* a single origin host at 99.5%, a CDN at 99.99% and an upstream API at 99.95% combine to roughly 99.44% — below target. Reaching 99.9% requires removing single points of failure at the origin: at least two independent instances behind a health-checked load balancer, so one host failure does not take the store down. The current live frontend and assistant run on one host and is therefore **not** expected to meet 99.9%; this is a known T0 limitation.
+Availability of components in series multiplies. For example, a single origin host at 99.5%, a CDN at 99.99% and an upstream API at 99.95% combine to roughly 99.44% — below target. Reaching 99.9% requires removing single points of failure at the origin: at least two independent instances behind a health-checked load balancer, so one host failure does not take the store down. The live storefront and assistant share one host, so 99.9% is **not** expected from today's setup. A second host is stage 2 of the [roadmap](ROADMAP.md).
 
 ## 2. Service level indicators (SLIs)
 
@@ -34,7 +43,7 @@ Each SLI is measured per journey and per region (US, EU), never blended into one
 | Storefront browse | Homepage, collection and product page return 2xx with expected content, from external probes in US and EU | 99.9% of probe intervals |
 | Server latency | HTML responses served at origin in < 1 s | 95% of requests |
 | Cart | Well-formed add/update/remove cart mutations succeed | 99.9% of requests |
-| Checkout hand-off | Cart → Shopify checkout URL succeeds (development environment journey probe; never a real card) | 99.9% of probe runs |
+| Checkout hand-off | Cart → Shopify checkout URL succeeds (test-mode probe; never a real card) | 99.9% of probe runs |
 | Merchant app | Authenticated admin pages load | 99.5% of probe intervals |
 | Webhook processing | Shopify webhooks processed within 5 minutes of receipt | 99.9% of deliveries |
 | Page experience (field) | Core Web Vitals at p75: LCP ≤ 2.5 s, INP ≤ 200 ms, CLS ≤ 0.1 ([web.dev](https://web.dev/articles/vitals)) | Tracked once traffic is sufficient |
@@ -52,7 +61,7 @@ The error budget is 100% minus the objective — 43 minutes per 30 days at 99.9%
 | < 25% remaining | Only reliability fixes and security patches ship |
 | Exhausted, or availability below the 99.0% floor | Release freeze; incident review; reliability work prioritised until recovered |
 
-Alerting uses burn-rate thresholds, following the [Google SRE workbook](https://sre.google/workbook/implementing-slos/): a fast burn (budget gone in hours) pages immediately; a slow burn raises a ticket.
+Alerts follow the burn rates of the [Google SRE workbook](https://sre.google/workbook/alerting-on-slos/). A person is called at 14.4 times the allowed error rate over one hour or 6 times over six hours; a ticket is opened at the allowed rate over three days. This needs the central metrics of stage 2.
 
 ## 4. Designing for failure
 
@@ -86,7 +95,7 @@ Alerting uses burn-rate thresholds, following the [Google SRE workbook](https://
 
 The older assistant opened the database that the newer one had upgraded, and tickets, orders and the spending record read back unchanged. Next drill: March 2027.
 
-RPO/RTO values are targets unless a measured value stands beside them; drills are required before release and then quarterly. Backups must not depend solely on the host they protect.
+Data-loss and recovery times are targets unless a measured value stands beside them; drills are required before release and then quarterly. Backups must not depend solely on the host they protect.
 
 ## 6. Incident response
 
@@ -98,7 +107,7 @@ RPO/RTO values are targets unless a measured value stands beside them; drills ar
 
 Process: detect (alert or report) → assign an incident lead → mitigate first (rollback, failover, feature flag off) → communicate status → resolve → blameless post-incident review within 5 business days, with action items tracked to completion.
 
-Response targets assume a staffed on-call rota, which does not exist for this application. They define the operating model required for a production launch; they are not a current commitment.
+These times need a named person on duty, which is agreed with the client before launch. They are the operating model, not a current promise.
 
 Security incidents additionally follow [SECURITY.md](../SECURITY.md) and applicable breach-notification law (for example, GDPR Article 33 requires notifying the supervisory authority within 72 hours where applicable; see [COMPLIANCE.md](COMPLIANCE.md)).
 
@@ -112,14 +121,14 @@ Security incidents additionally follow [SECURITY.md](../SECURITY.md) and applica
 | Traces | Request correlation ID from edge through origin to upstream calls |
 | Alerts | Burn-rate SLO alerts; certificate, secret and backup expiry alerts |
 
-Today: the Hydrogen logger redacts private values, and the assistant retains bounded audit records and reports worker and backup age in `/assistant/health`. A [GitHub workflow](../.github/workflows/uptime.yml) asks the live home page, one product page and the assistant every ten minutes from outside the host and opens one issue when a check fails three times. The alert was tested on 2026-12-22 with a dead address; its schedule starts when it reaches `main`. GitHub stops schedules after 60 days without activity in a public repository. It has one unnamed region and GitHub can delay or skip runs, so gaps count as unknown. There is no central metrics or trace platform; no observed uptime figure is available.
+Today: the Hydrogen logger redacts private values, and the assistant retains bounded audit records and reports worker and backup age in `/assistant/health`. A [GitHub workflow](../.github/workflows/uptime.yml) is set to ask the live home page, one product page and the assistant every ten minutes from outside the host and opens one issue when a check fails three times. The alert was tested on 2026-12-22 with a dead address; on that evening GitHub had not started the schedule yet, so runs so far were started by hand ([all runs](https://github.com/Zahidulislam2222/regenai/actions/workflows/uptime.yml)). GitHub stops schedules after 60 days without activity in a public repository. It has one unnamed region and GitHub can delay or skip runs, so gaps count as unknown. There is no central metrics or trace platform; no observed uptime figure is available.
 
 ## 8. Current status
 
 | Item | Status |
 |---|---|
 | SLO definitions (this document) | **Defined** |
-| External uptime monitoring | **Alert tested** 2026-12-22 with a dead address: one alert, received by email, closed on recovery. The schedule starts when the workflow reaches `main` |
+| External uptime monitoring | **Alert tested** 2026-12-22 with a dead address: one alert, received by email, closed on recovery. The 30 days start with the first scheduled run; none by the evening of 2026-12-22 ([all runs](https://github.com/Zahidulislam2222/regenai/actions/workflows/uptime.yml)) |
 | Redundant origin (≥2 independent instances) | **Planned**; two copies behind a balancer were tested on one computer only |
 | Immutable releases and rollback | **Live** for storefront and assistant; rollback drilled on the live site 2026-12-22 |
 | D1 point-in-time recovery | **Drilled** on staging 2026-12-22 |
@@ -144,7 +153,7 @@ Choose the actual observation window, sampling interval, success predicate and l
 
 | Asset | Proposed objective | Current evidence / next step |
 |---|---|---|
-| Encrypted messages, tickets, policies and audit | RPO ≤15 minutes; RTO ≤1 hour. When the whole host is lost, RPO is up to 24 hours | Copy every 15 minutes on the host. One copy a day is pulled to another computer and test-restored there (569 records, 11 s in all, 2026-12-22). The documented recovery in the release image took 7 s with made-up data |
+| Encrypted messages, tickets, policies and audit | RPO ≤15 minutes; RTO ≤1 hour. When the whole host is lost, RPO is up to 24 hours | Copy every 15 minutes on the host. One copy a day is pulled to another computer and test-restored there (569 records, 11 s in all, 2026-12-22). The documented recovery in the release image took 7 s with test data |
 | Job/action and spending ledgers | Preserve completed/ambiguous actions and prior spending; reconcile any recovery gap before execution | Restart persistence tested; provider reconciliation and disaster restore still need end-to-end proof |
 | Encryption keys and delegated grants | Recover compatible keys per change; diagnose/re-consent before reconnecting | Private recovery records exist; verify access separately from backup content |
 | Service/routing artifacts | RTO ≤30 minutes | Live rollback in 45 s, 2026-12-22 |

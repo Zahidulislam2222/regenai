@@ -1,53 +1,60 @@
 # RegenAI documentation
 
-Start with the [project README](../README.md), then use this index.
+New here? Clients start with the [client guide](CLIENT-GUIDE.md), developers with the [architecture](ARCHITECTURE.md).
 
-## Understand the system
-
-| Document | What it covers |
-|---|---|
-| [ASSISTANT.md](ASSISTANT.md) | Customer chat, policies, approvals, connections, client setup and recovery |
-| [ASSISTANT-SPEC.md](ASSISTANT-SPEC.md) | Assistant acceptance and verified action boundaries |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | Components, frontend/backend split, trust boundaries, hosting, repository map |
-| [adr/](adr/) | Architecture decision records (historical decisions and their context) |
-| [BUILD-STATUS.md](BUILD-STATUS.md) | What is verified today and which gates are open |
-| [EVIDENCE.md](EVIDENCE.md) | Each claim with its source, test, result and limits |
-| [ROADMAP.md](ROADMAP.md) | Milestones and phases |
-| [CHANGELOG.md](CHANGELOG.md) | Notable changes |
-
-## Operate and scale
+## Understand it
 
 | Document | What it covers |
 |---|---|
-| [SCALABILITY.md](SCALABILITY.md) | Capacity model and path from 10k to 1M+ concurrent users |
-| [WORKLOAD-CONTRACT.md](WORKLOAD-CONTRACT.md) | Load-test definitions, safety limits and evidence rules |
-| [RELIABILITY.md](RELIABILITY.md) | 99.9% availability target, SLIs, error budget, disaster recovery, incident response |
-| [RELEASE.md](RELEASE.md) | Frontend/backend publication, drift/parity, rollback, recovery and document synchronization |
-| [../deploy/hydrogen/README.md](../deploy/hydrogen/README.md) | Current Hydrogen container configuration and deployment |
-| [FRONTEND-DEPLOYMENT.md](FRONTEND-DEPLOYMENT.md) | Live frontend release evidence |
-| [FRONTEND-REVIEW.md](FRONTEND-REVIEW.md) | Frontend acceptance criteria and test results |
-| [FRONTEND-SPEC.md](FRONTEND-SPEC.md) | Frontend specification |
-| [../deploy/frontend/README.md](../deploy/frontend/README.md) | Container, routing, headers, release and rollback procedure |
+| [CLIENT-GUIDE.md](CLIENT-GUIDE.md) | What the system does for a store, what the client supplies, steps to open, responsibilities and costs |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Parts, data flows, trust boundaries, data stores, failure domains |
+| [ASSISTANT.md](ASSISTANT.md) | Operating the support assistant: approvals, connections, installation, recovery |
+| [ASSISTANT-SPEC.md](ASSISTANT-SPEC.md) | What the assistant must do and must never do |
+| [adr/](adr/) | Why each larger technical choice was made |
+
+## Status and direction
+
+| Document | What it covers |
+|---|---|
+| [BUILD-STATUS.md](BUILD-STATUS.md) | Current state, before and after, and the history of milestones |
+| [EVIDENCE.md](EVIDENCE.md) | Every claim with its source, check, result and limits |
+| [ROADMAP.md](ROADMAP.md) | What comes next and what each step must prove |
+| [CHANGELOG.md](CHANGELOG.md) | Notable changes, newest first |
+
+## Run and grow it
+
+| Document | What it covers |
+|---|---|
+| [SCALABILITY.md](SCALABILITY.md) | Path from 10k to 1M+ people active at the same time |
+| [RELIABILITY.md](RELIABILITY.md) | 99.9% uptime target, error budget, monitoring, backup, incidents |
+| [WORKLOAD-CONTRACT.md](WORKLOAD-CONTRACT.md) | How load tests are defined and limited |
+| [RELEASE.md](RELEASE.md) | Release, rollback and recovery |
+| [FRONTEND-DEPLOYMENT.md](FRONTEND-DEPLOYMENT.md) | Release history of the live site |
+| [Hydrogen container](../deploy/hydrogen/README.md) · [Static storefront](../deploy/frontend/README.md) | Container setup for each storefront build |
 
 ## Security, privacy and law
 
 | Document | What it covers |
 |---|---|
-| [../SECURITY.md](../SECURITY.md) | How to report a vulnerability |
-| [SECURITY-MODEL.md](SECURITY-MODEL.md) | Threat model, controls in place, known gaps and release blockers |
-| [PRIVACY.md](PRIVACY.md) | Live application privacy notice and platform data map |
-| [COMPLIANCE.md](COMPLIANCE.md) | PCI DSS, GDPR, US state privacy, health-product, consumer and accessibility law overview |
-| [PRODUCTION-APPLICABILITY.md](PRODUCTION-APPLICABILITY.md) | Detailed applicability register with official sources |
-| [ACCESSIBILITY.md](ACCESSIBILITY.md) | WCAG 2.2 AA target, tested scope, known limitations |
+| [SECURITY-MODEL.md](SECURITY-MODEL.md) | Threats, controls, open gaps |
+| [PRIVACY.md](PRIVACY.md) | What data is processed, where, and for how long |
+| [ASSISTANT-DATA-HANDLING.md](ASSISTANT-DATA-HANDLING.md) | What each AI and email provider does with data |
+| [COMPLIANCE.md](COMPLIANCE.md) | US and EU law that can apply, and what is prepared |
+| [PRODUCTION-APPLICABILITY.md](PRODUCTION-APPLICABILITY.md) | Decisions to take before launch, and who takes them |
+| [ACCESSIBILITY.md](ACCESSIBILITY.md) | WCAG 2.2 AA target, tests and known limits |
+| [../SECURITY.md](../SECURITY.md) | Reporting a vulnerability |
 
-## Engineering process
+## Working on it
 
 | Document | What it covers |
 |---|---|
-| [../CONTRIBUTING.md](../CONTRIBUTING.md) | Setup, branch and commit conventions, required checks |
-| [AI_GOVERNANCE.md](AI_GOVERNANCE.md) / [AI-WORKFLOW.md](AI-WORKFLOW.md) | How AI coding assistants are used and reviewed in this project |
-| [../PROJECT_PLAN.md](../PROJECT_PLAN.md) | Master plan: task contracts, dependencies and acceptance criteria |
+| [../CONTRIBUTING.md](../CONTRIBUTING.md) | Setup, branches, required checks |
+| [../DESIGN.md](../DESIGN.md) | Colors, type, motion and where they are defined |
+| [AI_GOVERNANCE.md](AI_GOVERNANCE.md) | How AI coding tools are used and controlled |
+| [../DEFECT-LOG.md](../DEFECT-LOG.md) | Mistakes that slipped through and the check added for each |
+| [../PROJECT_PLAN.md](../PROJECT_PLAN.md) | Phases, acceptance rules, scope and load-test limits |
+| [FRONTEND-SPEC.md](FRONTEND-SPEC.md) · [FRONTEND-REVIEW.md](FRONTEND-REVIEW.md) | First design specification and review, September 2026 |
 
-## Status labels used across these documents
+## Status words
 
-**Live** — deployed and verified · **Built** — in source with local test evidence, not released · **Partial** — known gaps or failing gates · **Planned** — designed, not implemented · **Not measured** — no evidence yet
+**Live**: running on the public site and checked there · **Verified**: proven in staging or on a test store · **Built**: in the source with tests, not released · **Planned**: designed, not built · **Not measured**: no figure yet

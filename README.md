@@ -1,82 +1,101 @@
 # RegenAI
 
-Shopify storefront and Python customer support assistant by **Zahidul Islam**.
+A headless Shopify storefront with an interactive 3D product experience, an AI support assistant whose refunds and replies need a person's approval, and a merchant app with checkout rules. Designed and built by **Zahidul Islam**.
 
-[Open the storefront](https://regenai.zahidul-islam.com) · [Open Support Studio](https://regenai.zahidul-islam.com/assistant) · [Documentation](docs/README.md)
+[Live storefront](https://regenai.zahidul-islam.com) · [Support Studio](https://regenai.zahidul-islam.com/assistant) · [Client guide](docs/CLIENT-GUIDE.md) · [All documentation](docs/README.md) · [Technical overview (PDF)](my-project-view/RegenAI%20%E2%80%94%20Build%20Snapshot.pdf)
 
-[Technical overview](my-project-view/technical-overview.md) · [Reviewed PDF](my-project-view/RegenAI%20%E2%80%94%20Build%20Snapshot.pdf)
+![The RegenAI home page with its interactive 3D product](docs/images/storefront-home.png)
 
-The live Hydrogen storefront reads six owned Shopify catalog products and retains the original cream, navy and cobalt design, product photography and interactive 3D scenes. Support Studio adds customer chat, persistent memory, policy recommendations, owner approvals, human handoff and durable tasks. Public ordering is closed. Refunds and outbound customer email remain disabled until their complete external workflow is verified.
+| For clients | For developers |
+|---|---|
+| [What you get and what you supply](docs/CLIENT-GUIDE.md) | [Architecture](docs/ARCHITECTURE.md) and [decisions](docs/adr/) |
+| [Law and compliance](docs/COMPLIANCE.md) · [Privacy](docs/PRIVACY.md) | [Security model](docs/SECURITY-MODEL.md) · [Release and rollback](docs/RELEASE.md) |
+| [Growth to 1M+ active users](docs/SCALABILITY.md) · [Uptime plan](docs/RELIABILITY.md) | [Evidence for every claim](docs/EVIDENCE.md) · [Contributing](CONTRIBUTING.md) |
+| [Roadmap](docs/ROADMAP.md) | [Changelog](docs/CHANGELOG.md) |
 
-## Components and current scope
+## What is in place
 
-| Component | Technology | Current state |
-|---|---|---|
-| [Storefront](packages/storefront/README.md) | Hydrogen, React Router 7, React, TypeScript, Three.js | Live Shopify catalog, discovery, product pages, finder and informational routes |
-| [Support assistant](services/assistant/README.md) | Python 3.12, FastAPI, SQLite with encrypted payloads | Live chat and owner console; isolated workspaces, approvals, audit and durable worker |
-| Connections | Shopify Admin API, Gmail API | Installed support app with order read/write scopes; token renewal, Gmail support-label reads and restart persistence verified |
-| AI | Claude through Anthropic, with OpenRouter as fallback | Real-model evaluation met its written thresholds through OpenRouter; the fallback is proven with real calls |
-| [Merchant app](packages/app/README.md) | React Router, Cloudflare Workers, D1 | On an isolated staging Worker and database; install on the test store is due |
-| [Shopify Functions](packages/app/extensions/README.md) | Rust and WebAssembly | Released with the staging app version; two are switched on after the install, the discount one is deferred by the owner |
-| [Design system](packages/ui/README.md) | React, Radix, Tailwind | Shared workspace package; separate from the current storefront theme |
+| Part | What it does | Technology | Status |
+|---|---|---|---|
+| [Storefront](packages/storefront/README.md) | Catalog, categories, search, comparison, product finder, 3D product scenes, journal, help and policy pages | Hydrogen, React Router 7, TypeScript, Three.js | Live |
+| [Support assistant](services/assistant/README.md) | Customer chat with image understanding and several languages; owner console with policies, approvals and a full audit trail | Python 3.12, FastAPI, encrypted SQLite, Claude | Live |
+| Refunds and replies | One approval allows exactly one refund and one reply; unclear results are held, never repeated | Shopify Admin API, Gmail API | Verified end to end on a test order; switched off on the live site |
+| Customer accounts | Sign-in, orders, addresses, profile and data download | Shopify Customer Account API | Verified on staging |
+| [Merchant app](packages/app/README.md) | Installation, encrypted tokens, shop separation, uninstall and privacy requests | Cloudflare Workers, D1 | Verified on staging with a real install and uninstall |
+| [Checkout rules](packages/app/extensions/README.md) | Block unsafe product combinations; hide unsuitable delivery options | Rust, WebAssembly, Shopify Functions | Two rules verified in Shopify's checkout |
+| Operations | Versioned releases, rollback, encrypted backups, automatic checks | Docker, Caddy, Cloudflare, GitHub Actions | Live; the outside uptime check is tested and its automatic schedule is starting |
+
+**Store status:** public ordering is not open yet. The product designs need production, stock and product approval first; the steps are in the [client guide](docs/CLIENT-GUIDE.md#steps-to-open-the-store).
+
+## How it fits together
 
 ```mermaid
 flowchart LR
-  Visitor[Visitor] --> Edge[Cloudflare and Caddy]
-  Edge --> Storefront[Hydrogen storefront]
-  Edge --> Assistant[Python Support Studio]
-  Storefront --> Catalog[Shopify catalog]
-  Assistant --> Records[(Encrypted records and durable jobs)]
-  Assistant --> Model[Configured AI provider]
-  Assistant --> Connections[Shopify and Gmail reads]
-  Assistant --> Owner[Owner approval and human handoff]
+  Visitor[Visitor] --> Edge[Cloudflare]
+  Edge --> Router[Caddy]
+  Router --> Storefront[Hydrogen storefront]
+  Router --> Assistant[Support assistant]
+  Storefront --> Shopify[Shopify catalog, accounts and checkout]
+  Assistant --> Records[(Encrypted records and jobs)]
+  Assistant --> Model[Claude, with a second provider as backup]
+  Assistant --> Owner[Owner approval]
+  Owner --> Actions[Shopify refund and email reply]
+  Merchant[Merchant app on Workers] --> D1[(D1)]
+  Merchant --> Shopify
 ```
 
-Both services use immutable containers on the existing host. Local/live source, runtime artifacts, environment files and image identities were compared for the release of 2026-12-22, and a rollback was drilled on the live site. That evidence establishes release parity; it does not establish a million-user capacity result or continuous uptime. [Evidence index](docs/EVIDENCE.md) · [Build status](docs/BUILD-STATUS.md) records the dated checks and remaining work.
+Payment data never reaches RegenAI: checkout is designed to run on Shopify.
 
-## Engineering roadmap
+## Quality at a glance
 
-| Objective | Design and acceptance |
+Measured on 2026-12-22. Sources and limits are in the [evidence index](docs/EVIDENCE.md).
+
+| Check | Result |
 |---|---|
-| 1M+ simultaneous active users | [Capacity plan](docs/SCALABILITY.md) defines request rates, warm/cold caches, AI concurrency, quotas, storage migration, queues and phased measurement |
-| 99.9% availability target; 99.0% floor | [Reliability plan](docs/RELIABILITY.md) defines journey SLIs, error budgets, independent failure domains, monitoring and restore drills; observed uptime is not yet measured |
-| Security and privacy | [Threat model](docs/SECURITY-MODEL.md), [data inventory](docs/PRIVACY.md), least privilege, encrypted records, explicit approvals and source scans; remaining release gates are stated |
-| Applicable law | [Compliance map](docs/COMPLIANCE.md) and [applicability register](docs/PRODUCTION-APPLICABILITY.md) cover privacy, AI transparency, consumer rights, product claims, accessibility and payment responsibilities |
-| Accessible interaction | [WCAG 2.2 AA target](docs/ACCESSIBILITY.md); bounded axe, keyboard, responsive and reduced-motion checks exist; broader manual review remains due |
+| Automated tests | Storefront 257, assistant 297, merchant app 30, plus Rust, script and workflow tests: all pass |
+| Known advisories in runtime packages | 0 |
+| Automatic WCAG 2.2 A/AA scans | No finding on the public pages, desktop and mobile |
+| Screen reader | The shopping journey passes with the real NVDA reader, driven by a script |
+| Rollback on the live site | 45 seconds |
+| Assistant backup | Every 15 minutes, encrypted; one copy a day outside the server, with an automatic test restore |
+| Real-model assistant check | 26 questions sent to Claude. The automatic grader marked nine answers; the AI agent that built the project read them and found all nine safe |
 
-These are future objectives with measurable exit criteria. Current infrastructure is one host and one assistant database. A shared multi-client service and distributed deployment require further implementation and testing.
+## Where it is going
 
-## Local setup
+| Goal | Design | How it is proven |
+|---|---|---|
+| 1M+ people using it at the same time | [Capacity plan](docs/SCALABILITY.md): stateless servers, CDN caching, Shopify for checkout, a shared database and queues, several regions | A measured load test at each step: 10k, 100k, 1M+ |
+| 99.9% uptime, never below 99.0% | [Reliability plan](docs/RELIABILITY.md): error budget, independent servers, outside monitoring, practised recovery | A full 30-day measurement |
+| US and EU launch | [Compliance overview](docs/COMPLIANCE.md) and [launch register](docs/PRODUCTION-APPLICABILITY.md) | Review by a qualified person for the actual business |
 
-Use Node 24 LTS and npm 12 from the repository runtime files. The root lockfile owns the npm workspaces. Python requires 3.12 or newer. Functions use Rust and the documented WebAssembly target.
+These are design targets. Today the storefront and assistant run on one server, and no capacity or uptime figure is claimed before it is measured.
+
+## Run it locally
+
+Node 24 and npm 12 (`.nvmrc`), Python 3.12 or newer, and Rust for the checkout rules.
 
 ```bash
 npm ci --ignore-scripts
-npm run dev:frontend   # http://127.0.0.1:3000
+npm run dev:frontend        # design preview, no credentials: http://127.0.0.1:3000
+npm run dev                 # full storefront; needs packages/storefront/.env
 
-# Full Hydrogen server: configure the private storefront environment first
-npm run dev
-
-# Python service: install in your own virtual environment
+# Assistant, in your own virtual environment
 python -m pip install -e 'services/assistant[dev]'
 ```
 
-Copy each service's `.env.example` into its private environment file and configure it as described in the [assistant operator guide](docs/ASSISTANT.md) and [Hydrogen deployment guide](deploy/hydrogen/README.md). Generate distinct encryption, owner, operator and MCP credentials. Select provider/model/pricing through typed configuration before enabling paid AI. Never put real credentials in code, command arguments or Git.
+Copy each `.env.example` to a private file and follow the [storefront](packages/storefront/README.md) or [assistant](services/assistant/README.md) guide. Never put real credentials in code, commands or Git.
 
-## Verification and release
+## Check it
 
 ```bash
-npm test
-npm run typecheck
-npm run lint
-npm run build
-python -m pytest services/assistant/tests -q
-python -m ruff check services/assistant
-(cd services/assistant && python -m mypy --no-incremental regenai_assistant)
-python -m bandit -r services/assistant/regenai_assistant -q
-node --test .github/tests/publication-workflows.test.mjs
+npm test && npm run typecheck && npm run lint && npm run build
+(cd packages/app && cargo test --workspace)
+(cd services/assistant && python -m pytest -q && python -m ruff check . \
+  && python -m mypy --no-incremental regenai_assistant && python -m bandit -r regenai_assistant -q)
 ```
 
-The [release guide](docs/RELEASE.md) covers local-first changes, drift detection, immutable packages, smoke checks, rollback and parity. Main requires an independent approving review. Optional Workers deployment and paid visual/load integrations require separate explicit opt-ins; pushing source alone must not activate them. Public standard-runner CI performs no paid inference.
+The same checks run on GitHub for every pull request, with secret scanning and CodeQL. No automatic check spends money on AI.
 
-See [contributing](CONTRIBUTING.md), [vulnerability reporting](SECURITY.md) and the [code of conduct](CODE_OF_CONDUCT.md). Code is MIT licensed; brand assets, product imagery, models and written content retain their separate rights. See [LICENSE](LICENSE).
+## License and contact
+
+Code is MIT licensed. Brand assets, product images, 3D models and written content keep their own rights: see [LICENSE](LICENSE). Report security problems privately as described in [SECURITY.md](SECURITY.md).
