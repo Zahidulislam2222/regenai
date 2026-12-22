@@ -13,6 +13,8 @@ Updated 2026-12-22. For a store owner who is considering or running RegenAI. No 
 | Safer checkout | Rules inside Shopify's checkout can stop unsafe product combinations and hide unsuitable delivery options |
 | Customer self-service | Orders, addresses, profile and a data download after sign-in |
 
+![Support Studio, the owner's console with tickets, rules and approvals](images/support-studio.png)
+
 ## Who is responsible for what
 
 | Area | Client | RegenAI maintainer | Provider |

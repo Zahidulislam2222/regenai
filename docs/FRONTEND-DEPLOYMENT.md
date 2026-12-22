@@ -6,6 +6,8 @@ Newest first. Each section describes the site on its date; older sections are ke
 
 Storefront and assistant were released together after a trial on a copy of the live data. All 184 files match the package and 13 of 13 server checks pass; the assistant's data was unchanged. This release brings the screen-reader fixes for chat, finder and search, recommendations by maintained rules, the second AI provider, scheduled backups and the owner step for unclear refunds.
 
+The last release of the day changed only website texts on availability, prices and accounts. It uses the same assistant image and settings, and it ran on staging first. File comparison and server checks passed again.
+
 Earlier the same day the previous release was practised as a rollback: 45 seconds back, with 5 seconds without a shop page. Customer accounts, saved addresses and the data download run on [staging](https://regenai-staging.zahidul-islam.com) only.
 
 ## Releases — 2026-12-11 and 2026-12-12

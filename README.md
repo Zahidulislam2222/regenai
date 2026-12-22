@@ -4,6 +4,8 @@ A headless Shopify storefront with an interactive 3D product experience, an AI s
 
 [Live storefront](https://regenai.zahidul-islam.com) · [Support Studio](https://regenai.zahidul-islam.com/assistant) · [Client guide](docs/CLIENT-GUIDE.md) · [All documentation](docs/README.md) · [Technical overview (PDF)](my-project-view/RegenAI%20%E2%80%94%20Build%20Snapshot.pdf)
 
+![The RegenAI home page with its interactive 3D product](docs/images/storefront-home.png)
+
 | For clients | For developers |
 |---|---|
 | [What you get and what you supply](docs/CLIENT-GUIDE.md) | [Architecture](docs/ARCHITECTURE.md) and [decisions](docs/adr/) |
