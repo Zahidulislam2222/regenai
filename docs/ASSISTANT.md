@@ -14,6 +14,8 @@ The customer widget opens an accessible dialog and connects to the same-origin s
 
 ## Exact live-action boundary
 
+![Six steps from question to refund: the customer writes, rules check the order, the AI prepares amount and reply, the owner approves, Shopify refunds, the record is kept.](images/refund-flow.png)
+
 Workspace records never trigger external calls. Real tickets require owner access, configured Shopify and inbox credentials, authoritative order/customer matching and active rulebook eligibility. The owner approves the exact ticket version, reply, recipient and amount. A changed policy or concurrent action invalidates or blocks execution. The current financial adapter supports configured USD orders and a verified successful payment transaction; other currencies and unsupported payment combinations require human review.
 
 Before a real refund, the service checks the authoritative Gmail sender or Zendesk requester. It holds an order-level lock across network calls, records the refund receipt before sending the reply, and quarantines ambiguous results for reconciliation without retry. A crash after claim also holds the ticket/lock for reconciliation. The held ticket then shows the owner two buttons. Compare the refunds of the order in Shopify and the sent mail in the inbox first. **It happened** closes the ticket as done; **It did not happen** allows a new recommendation. Both free the order and are recorded in the audit. Choosing the second one after a refund that did succeed could pay the customer twice; the check of the refundable balance in Shopify only catches that when too little is left. This release does not provide unattended financial execution.

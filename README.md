@@ -29,20 +29,7 @@ A headless Shopify storefront with an interactive 3D product experience, an AI s
 
 ## How it fits together
 
-```mermaid
-flowchart LR
-  Visitor[Visitor] --> Edge[Cloudflare]
-  Edge --> Router[Caddy]
-  Router --> Storefront[Hydrogen storefront]
-  Router --> Assistant[Support assistant]
-  Storefront --> Shopify[Shopify catalog, accounts and checkout]
-  Assistant --> Records[(Encrypted records and jobs)]
-  Assistant --> Model[Claude, with a second provider as backup]
-  Assistant --> Owner[Owner approval]
-  Owner --> Actions[Shopify refund and email reply]
-  Merchant[Merchant app on Workers] --> D1[(D1)]
-  Merchant --> Shopify
-```
+![How the parts connect: customers and the store owner reach the storefront, merchant app and support assistant through Cloudflare. All three work with Shopify, where the checkout rules run. The assistant also uses Claude, with OpenRouter as backup, and a Gmail inbox.](docs/images/architecture.png)
 
 Payment data never reaches RegenAI: checkout is designed to run on Shopify.
 

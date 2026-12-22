@@ -15,6 +15,8 @@ Updated 2026-12-22. Related: [SCALABILITY.md](SCALABILITY.md), [ARCHITECTURE.md]
 
 ## 1. Availability objectives
 
+![Allowed time without service per 30 days: 99.0% is 7 hours 12 minutes, 99.9% is 43 minutes and the target, 99.95% is 22 minutes.](images/uptime-targets.png)
+
 RegenAI sets a **99.9% target** and a **99.0% floor**:
 
 - **Target (99.9%)** — what the architecture is designed and operated to achieve.

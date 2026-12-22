@@ -27,6 +27,8 @@ Capacity claims are meaningless without a definition. RegenAI uses:
 
 ## 2. Why this architecture scales
 
+![In the design about 6 of every 100 page requests reach RegenAI's own servers; the other 94 are answered from Cloudflare's cache.](images/growth-cache.png)
+
 The design deliberately pushes the hardest parts of commerce onto platforms that already operate at very large scale, and keeps RegenAI's own servers stateless.
 
 | Layer | Who runs it | Scaling property |
