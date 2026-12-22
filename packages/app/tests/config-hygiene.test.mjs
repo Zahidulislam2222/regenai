@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {readFileSync, readdirSync} from 'node:fs';
+import {existsSync, readFileSync, readdirSync} from 'node:fs';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
@@ -68,12 +68,12 @@ test('webhook body limit is provided to every Worker environment', () => {
   }
 });
 
-test('merchant app example declares the signed webhook routes without a real app identity', () => {
+test('merchant app example declares the signed webhook topics without a real app identity', () => {
   const config = file('../shopify.app.example.toml');
   assert.match(config, /^client_id = "test-client-id"$/m);
-  assert.match(config, /^application_url = "https:\/\/app\.example\.test"$/m);
-  assert.match(config, /topics = \["app\/uninstalled"\][\s\S]*uri = "\/webhooks\/app-uninstalled"/);
-  assert.match(config, /compliance_topics = \["customers\/data_request", "customers\/redact", "shop\/redact"\][\s\S]*uri = "\/webhooks\/privacy"/);
+  assert.match(config, /^application_url = "https:\/\/app\.example\.test\/auth\/install"$/m);
+  assert.match(config, /topics = \["app\/uninstalled"\]\nuri = ".+\/webhooks\/app-uninstalled"/);
+  assert.match(config, /compliance_topics = \["customers\/data_request", "customers\/redact", "shop\/redact"\]\nuri = ".+\/webhooks\/privacy"/);
 });
 
 test('obvious secrets and plaintext token persistence cannot enter app source', () => {
@@ -87,5 +87,24 @@ test('obvious secrets and plaintext token persistence cannot enter app source', 
     const content = readFileSync(path, 'utf8');
     assert.doesNotMatch(content, /(?:shpat_|sk_live_|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----)/);
     assert.doesNotMatch(content, /\.bind\(shop,\s*tokenPayload\.access_token/);
+  }
+});
+
+test('Shopify delivers webhooks to routes that exist', () => {
+  // A relative uri is appended to application_url with its path: a delivery then ends in a 404.
+  const configs = ['../shopify.app.example.toml', '../shopify.app.toml']
+    .filter((path) => existsSync(new URL(path, import.meta.url)));
+  for (const path of configs) {
+    const config = file(path);
+    const origin = new URL(config.match(/^application_url = "(.+)"$/m)[1]).origin;
+    const uris = [...config.matchAll(/^uri = "(.+)"$/gm)].map(([, uri]) => uri);
+    assert.equal(uris.length, 2, path);
+    for (const uri of uris) {
+      assert.match(uri, /^https:\/\//, `${path}: ${uri} must be a full address`);
+      const url = new URL(uri);
+      assert.equal(url.origin, origin, path);
+      const route = url.pathname.slice(1).replaceAll('/', '.');
+      assert.ok(existsSync(new URL(`../app/routes/${route}.ts`, import.meta.url)), `${path}: no route for ${uri}`);
+    }
   }
 });
