@@ -15,9 +15,6 @@ from .store import Conflict, Store
 
 GUARDS = content("guards.json")
 CLAIMED_ACTION = re.compile(GUARDS["claimed_action_pattern"])
-REFUND_REPLY_TOPICS = re.compile(GUARDS["refund_reply_topics_pattern"])
-FULL_REFUND = re.compile(GUARDS["full_refund_pattern"])
-MONEY = re.compile(GUARDS["money_pattern"])
 TYPOGRAPHIC = str.maketrans({"\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d": '"'})
 
 
@@ -59,28 +56,6 @@ def invalid_shape(raw: str, exc: ValueError) -> dict[str, Any]:
             "length": len(raw),
         }
     return {"kind": "not_json", "length": len(raw), "fenced": raw.strip().startswith("```")}
-
-
-def stated_cents(text: str) -> set[int]:
-    """Amounts of money written in a reply, as cents. 1,234.50 and 1.234,50 mean the same."""
-    found = set()
-    for match in MONEY.finditer(text):
-        whole, _, cents = (match[1] or match[2]).replace(",", ".").rpartition(".")
-        if not whole or len(cents) == 3:
-            whole, cents = whole + cents, "0"
-        found.add(int(whole.replace(".", "")) * 100 + int(cents.ljust(2, "0")[:2]))
-    return found
-
-
-def describes_only(text: str, refund_cents: int, order: dict) -> bool:
-    """Whether a drafted refund reply says nothing beyond the approved refund."""
-    text = plain(text)
-    stated = stated_cents(text)
-    if stated and (refund_cents not in stated or stated - {refund_cents, order["total_cents"]}):
-        return False
-    if refund_cents != order["total_cents"] and FULL_REFUND.search(text):
-        return False
-    return REFUND_REPLY_TOPICS.search(text) is None
 
 
 class Workflow:
@@ -210,10 +185,21 @@ class Workflow:
             return rules, None
         return {key: value for key, value in rules.items() if key not in RULEBOOK_TEXT}, text
 
-    def refund_reply(self, amount_cents: int, order: dict) -> str:
-        """The maintained sentence, sent only after the refund succeeds."""
+    def refund_reply(self, amount_cents: int, order: dict, ticket: dict) -> str:
+        """The only text a customer gets about a refund. Build it after the refund succeeds.
+
+        Model text is not used: no check of free wording can rule out a second promise.
+        """
+        maintained = self.demo["refund_reply"]
+        texts = maintained["texts"]
         amount = f"{amount_cents / 100:.2f} {order['currency']}"
-        return self.demo["reply_templates"]["refund"].format(amount=amount, order=order["number"])
+        text = texts.get(ticket["language"], texts[maintained["default_language"]])
+        return text.format(amount=amount, order=order["number"])
+
+    def refund_preview(self, amount_cents: int, order: dict, ticket: dict) -> str:
+        """What every screen, export and tool shows: true whether or not the refund happens."""
+        reply = self.refund_reply(amount_cents, order, ticket)
+        return self.demo["refund_reply"]["preview"].format(reply=reply)
 
     async def recommend(
         self, scope: str, ticket_id: str, use_ai: bool = False, owner: bool = False
@@ -233,7 +219,7 @@ class Workflow:
                 "action": action,
                 "amount_cents": amount,
                 "reason": reason,
-                "reply": self.refund_reply(amount, order)
+                "reply": self.refund_preview(amount, order, ticket)
                 if eligible and order
                 else self.demo["reply_templates"][action],
                 "confidence": 1.0,
@@ -271,22 +257,20 @@ class Workflow:
                 # refund succeeds, so the same words are true there.)
                 valid, why = False, "Reply text claims an action that has not happened"
             if (
-                valid
-                and order
-                and recommendation.action == "refund"
-                and not describes_only(recommendation.reply, recommendation.amount_cents, order)
-            ):
-                recommendation.reply = self.refund_reply(recommendation.amount_cents, order)
-                self.store.audit(scope, "refund_reply_replaced", {"ticket": ticket_id})
-            if (
                 not valid
                 or recommendation.confidence < rules["confidence_threshold"]
                 or recommendation.action == "handoff"
             ):
+                if recommendation.action == "refund":
+                    recommendation.reply = self.demo["reply_templates"]["handoff"]
                 recommendation.action = "handoff"
                 recommendation.amount_cents = 0
                 recommendation.reason = why if not valid else "Recommendation needs human review"
-            elif recommendation.action != "refund":
+            elif recommendation.action == "refund" and order:
+                recommendation.reply = self.refund_preview(
+                    recommendation.amount_cents, order, ticket
+                )
+            else:
                 recommendation.amount_cents = 0
         value = {
             **ticket,
@@ -354,11 +338,14 @@ class Workflow:
                         "scope=? AND kind='order' AND id=?",
                         (self.store.encrypt(order), time.time(), scope, ticket["order_id"]),
                     )
+                reply = rec["reply"]
+                if rec["action"] == "refund":
+                    reply = self.refund_reply(rec["amount_cents"], order, ticket)
                 ticket["state"] = "completed"
                 ticket["execution"] = {
                     "mode": "simulation",
                     "refund_cents": rec["amount_cents"],
-                    "reply": rec["reply"],
+                    "reply": reply,
                     "recipient": ticket["customer"],
                     "external_refund": False,
                     "external_message": False,

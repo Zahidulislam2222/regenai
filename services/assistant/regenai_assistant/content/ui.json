@@ -94,6 +94,6 @@
   "errors": {
     "session_capacity": "Workspace capacity reached. Please try again later.",
     "session_ai_allowance": "This workspace has reached its AI allowance.",
-    "storage": "The assistant cannot save right now. Nothing was changed; please try again shortly."
+    "storage": "The assistant's storage did not answer in time. Part of this may already be saved, so check before trying again."
   }
 }

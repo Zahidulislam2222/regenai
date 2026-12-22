@@ -106,7 +106,7 @@ def create_app(settings: Settings | None = None, run_worker: bool = True) -> Fas
     cookie = "regenai_assistant_session"
 
     def storage_unavailable() -> JSONResponse:
-        # Locked or full. Every change is one transaction, so nothing is half saved.
+        # Locked or full. A request can hold several transactions, so do not claim either way.
         logger.error("database unavailable")
         return JSONResponse({"detail": store.public_errors["storage"]}, status_code=503)
 

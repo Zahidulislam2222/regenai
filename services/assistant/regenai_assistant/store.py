@@ -133,7 +133,8 @@ class Store:
                 (scope, kind, record_id),
             ).fetchone()
             version = row["version"] if row else 0
-            if row is None:
+            # The service's own few records must never compete with stored customer data.
+            if row is None and scope != "system":
                 self.record_capacity(db, scope, 1)
             if expected_version is not None and version != expected_version:
                 raise Conflict("This record changed; reload it before continuing")
@@ -221,6 +222,29 @@ class Store:
                 (self.encrypt(executing), time.time(), ticket["id"]),
             )
         return {**executing, "version": ticket["version"] + 1}
+
+    def hold_action(self, ticket: dict, execution: dict | None = None) -> None:
+        """Mark an unfinished live action for the owner. The order stays locked."""
+        held = {**ticket, "state": "needs_reconciliation"}
+        if execution is not None:
+            held["execution"] = execution
+        self.put("merchant", "ticket", ticket["id"], held, ticket["version"])
+        self.put(
+            "merchant",
+            "audit",
+            ticket["execution_audit_id"],
+            {
+                "event": "action_needs_reconciliation",
+                "detail": {"ticket": ticket["id"]},
+                "time": time.time(),
+            },
+        )
+
+    def hold_interrupted_actions(self) -> None:
+        """At start nothing can be running, so an "executing" ticket was cut off."""
+        for ticket in self.list("merchant", "ticket"):
+            if ticket["state"] == "executing":
+                self.hold_action(ticket)
 
     def release_action(self, ticket_id: str) -> None:
         with self.db() as db:

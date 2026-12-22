@@ -79,8 +79,15 @@
     }
   ],
   "reply_templates": {
-    "refund": "We are sorry about the problem with order #{order}. We have refunded {amount} to the original payment method. Your bank or card provider decides when it appears. Reply to this message if you still need help.",
     "handoff": "Thanks for reaching out. This needs a team member's review. We have prepared the ticket context for the owner; no external message or financial action has been taken.",
     "reply": "Thanks for your message. We have reviewed the available order and policy details. The owner will confirm the next step."
+  },
+  "refund_reply": {
+    "preview": "Sent to the customer only after the refund succeeds: \"{reply}\"",
+    "default_language": "English",
+    "texts": {
+      "English": "We are sorry about the problem with order #{order}. We have refunded {amount} to the original payment method. Your bank or card provider decides when it appears. Reply to this message if you still need help.",
+      "Spanish": "Lamentamos el problema con el pedido #{order}. Hemos reembolsado {amount} al método de pago original. Tu banco o el emisor de tu tarjeta decide cuándo aparece. Responde a este mensaje si todavía necesitas ayuda."
+    }
   }
 }

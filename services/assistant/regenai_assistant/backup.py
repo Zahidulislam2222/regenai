@@ -6,9 +6,13 @@
 A copy is made with SQLite's online backup, so it is consistent while the service runs.
 The whole file is encrypted with the service key: record contents are already encrypted,
 but workspace names, times and amounts are not. A restore needs that same key.
+The file is a sequence of encrypted lines of up to 1 MiB, so memory use does not grow with the
+database. Each line carries the copy's random ID, its position and an end mark, so a missing,
+moved or foreign line is refused.
 """
 
 import argparse
+import secrets
 import sqlite3
 import sys
 import time
@@ -22,6 +26,7 @@ from .store import ERASED_KINDS, SchemaTooNew, migrate
 
 PREFIX = "regenai-assistant-"
 SUFFIX = ".sqlite3.enc"
+CHUNK = 1024 * 1024
 
 
 class BackupError(Exception):
@@ -38,27 +43,65 @@ def _check(db: sqlite3.Connection) -> None:
         raise BackupError("The database copy failed its integrity check")
 
 
+def _encrypt(source: Path, target: Path, cipher: Fernet) -> None:
+    copy_id = secrets.token_bytes(16)
+    with source.open("rb") as plain, target.open("wb") as out:
+        target.chmod(0o600)
+        chunk, position = plain.read(CHUNK), 0
+        while True:
+            following = plain.read(CHUNK)
+            header = copy_id + position.to_bytes(8, "big") + (b"\0" if following else b"\1")
+            out.write(cipher.encrypt(header + chunk) + b"\n")
+            if not following:
+                return
+            chunk, position = following, position + 1
+
+
+def _decrypt(source: Path, target: Path, cipher: Fernet) -> None:
+    copy_id, position, ended = b"", 0, False
+    with source.open("rb") as lines, target.open("wb") as out:
+        target.chmod(0o600)
+        for line in lines:
+            try:
+                data = cipher.decrypt(line.rstrip(b"\n"))
+            except InvalidToken as exc:
+                raise BackupError("The copy is damaged or was made with another key") from exc
+            copy_id = copy_id or data[:16]
+            if ended or data[:16] != copy_id or int.from_bytes(data[16:24], "big") != position:
+                raise BackupError("The copy is incomplete or mixed with another one")
+            ended, position = data[24] == 1, position + 1
+            out.write(data[25:])
+    if not ended:
+        raise BackupError("The copy is incomplete or mixed with another one")
+
+
 def create(database: Path, directory: Path, cipher: Fernet, keep: int) -> Path:
     directory.mkdir(parents=True, exist_ok=True, mode=0o700)
+    # Make room first: on a full disk, pruning only after success would never free anything.
+    for old in backups(directory)[: 1 - keep or None]:
+        old.unlink()
+    for stale in directory.glob(".copy-*"):
+        if stale.stat().st_mtime < time.time() - 3600:
+            stale.unlink(missing_ok=True)
     target = directory / f"{PREFIX}{time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())}{SUFFIX}"
-    partial = target.with_suffix(".partial")
-    # A fixed name, so a copy left by an interrupted run is replaced instead of piling up.
-    plain = directory / ".copy.sqlite3"
-    plain.unlink(missing_ok=True)
+    work = directory / f".copy-{secrets.token_hex(8)}"
+    partial = work.with_suffix(".enc")
     try:
-        with closing(sqlite3.connect(database)) as source, closing(sqlite3.connect(plain)) as copy:
+        # mode=rw: a wrong path must fail instead of creating and copying an empty database.
+        uri = f"{database.resolve().as_uri()}?mode=rw"
+        with (
+            closing(sqlite3.connect(uri, uri=True)) as source,
+            closing(sqlite3.connect(work)) as copy,
+        ):
             source.backup(copy)
             # One self-contained file: the copy must not depend on a write-ahead log.
             copy.execute("PRAGMA journal_mode=DELETE")
             _check(copy)
-        partial.write_bytes(cipher.encrypt(plain.read_bytes()))
-        partial.chmod(0o600)
+        _encrypt(work, partial, cipher)
         partial.replace(target)
     finally:
-        plain.unlink(missing_ok=True)
+        work.unlink(missing_ok=True)
         partial.unlink(missing_ok=True)
-    for old in backups(directory)[:-keep]:
-        old.unlink()
     return target
 
 
@@ -70,15 +113,13 @@ def restore(
     Erasures are applied again before anything is served: those in the copy, and those made
     later when the damaged database can still be read. Expired data and sessions are dropped.
     """
-    if target.exists():
-        raise BackupError("The target already exists; choose a new path")
-    try:
-        plain = cipher.decrypt(backup.read_bytes())
-    except InvalidToken as exc:
-        raise BackupError("The copy is damaged or was made with another key") from exc
+    # SQLite would replay a leftover log of the old database into the restored one.
+    for suffix in ("", "-wal", "-shm", "-journal"):
+        if target.with_name(target.name + suffix).exists():
+            raise BackupError(f"{target.name}{suffix} already exists; choose a new path")
     partial = target.with_name(target.name + ".partial")
-    partial.write_bytes(plain)
     try:
+        _decrypt(backup, partial, cipher)
         with closing(sqlite3.connect(partial)) as db:
             _check(db)
             migrate(db)

@@ -1,3 +1,4 @@
+import sqlite3
 from unittest.mock import AsyncMock
 
 import pytest
@@ -120,3 +121,78 @@ async def test_order_lock_prevents_concurrent_ticket_claims(session: TestClient)
     )
     with pytest.raises(Conflict):
         store.claim_action(second, order, rules)
+
+
+REFUNDED = {
+    "refundCreate": {
+        "refund": {
+            "id": "test-refund-receipt",
+            "transactions": {
+                "nodes": [
+                    {
+                        "id": "t",
+                        "kind": "REFUND",
+                        "status": "SUCCESS",
+                        "amountSet": {"shopMoney": {"amount": "89.00", "currencyCode": "USD"}},
+                    }
+                ]
+            },
+        },
+        "userErrors": [],
+    }
+}
+
+
+async def test_the_customer_gets_only_the_maintained_refund_sentence(session, monkeypatch) -> None:
+    ticket, order = await prepared(session)
+    adapters = session.app.state.integrations
+    monkeypatch.setattr(adapters, "lookup_order", AsyncMock(return_value=order))
+    monkeypatch.setattr(adapters, "verify_recipient", AsyncMock(return_value={}))
+    monkeypatch.setattr(adapters, "graphql", AsyncMock(return_value=REFUNDED))
+    send = AsyncMock(return_value={"id": "message-1"})
+    monkeypatch.setattr(adapters, "send_reply", send)
+    done = await adapters.execute(ticket["id"], ticket["version"], "approve")
+    assert done["state"] == "completed"
+    sent = send.await_args.args[1]
+    assert sent.startswith("We are sorry") and "We have refunded 89.00 USD" in sent
+
+
+@pytest.mark.parametrize("still_failing", [False, True])
+async def test_storage_failing_after_a_refund_never_hides_it_or_allows_a_second_one(
+    session: TestClient, monkeypatch, still_failing: bool
+) -> None:
+    ticket, order = await prepared(session)
+    adapters, store = session.app.state.integrations, session.app.state.store
+    monkeypatch.setattr(adapters, "lookup_order", AsyncMock(return_value=order))
+    monkeypatch.setattr(adapters, "verify_recipient", AsyncMock(return_value={}))
+    send = AsyncMock()
+    monkeypatch.setattr(adapters, "send_reply", send)
+    real, failures = store.put, []
+
+    async def refund(*_: object) -> dict:
+        def put(*args: object, **kwargs: object) -> dict:
+            if still_failing or not failures:
+                failures.append(args[1])
+                raise sqlite3.OperationalError("database is locked")
+            return real(*args, **kwargs)
+
+        monkeypatch.setattr(store, "put", put)
+        return REFUNDED
+
+    graphql = AsyncMock(side_effect=refund)
+    monkeypatch.setattr(adapters, "graphql", graphql)
+    with pytest.raises(ConnectionError, match="reconciliation"):
+        await adapters.execute(ticket["id"], ticket["version"], "approve")
+    send.assert_not_awaited()
+    monkeypatch.setattr(store, "put", real)
+    held = store.get("merchant", "ticket", ticket["id"])
+    if still_failing:
+        assert held["state"] == "executing"
+        store.hold_interrupted_actions()
+        held = store.get("merchant", "ticket", ticket["id"])
+    else:
+        assert held["execution"]["refund"] == "test-refund-receipt"
+    assert held["state"] == "needs_reconciliation"
+    with pytest.raises(Conflict):
+        await adapters.execute(ticket["id"], held["version"], "approve")
+    assert graphql.await_count == 1

@@ -1,8 +1,10 @@
 """Restricted platform adapters. Credentials stay encrypted and server-side."""
 
 import base64
+import logging
 import math
 import re
+import sqlite3
 import time
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -18,6 +20,8 @@ from .config import Settings, content
 from .models import StrictModel, TicketInput
 from .store import Conflict, Store
 from .workflow import Workflow
+
+logger = logging.getLogger(__name__)
 
 
 class ConnectionInput(StrictModel):
@@ -515,7 +519,10 @@ class Integrations:
                     or Decimal(money["amount"]) * 100 != rec["amount_cents"]
                 ):
                     raise ConnectionError("Refund amount confirmation differs from approval")
-            message = await self.send_reply(ticket, rec["reply"])
+            reply = rec["reply"]
+            if rec["action"] == "refund" and order:
+                reply = self.workflow.refund_reply(rec["amount_cents"], order, ticket)
+            message = await self.send_reply(ticket, reply)
             if not isinstance(message.get("id"), str) or not message["id"]:
                 raise ConnectionError("Inbox did not return a delivery receipt")
             execution["message"] = message["id"]
@@ -538,24 +545,14 @@ class Integrations:
                 },
             )
             return result
-        except (ConnectionError, Conflict, httpx.HTTPError, ValueError, KeyError):
-            self.store.put(
-                "merchant",
-                "ticket",
-                ticket_id,
-                {**executing, "state": "needs_reconciliation", "execution": execution},
-                executing["version"],
-            )
-            self.store.put(
-                "merchant",
-                "audit",
-                executing["execution_audit_id"],
-                {
-                    "event": "action_needs_reconciliation",
-                    "detail": {"ticket": ticket_id},
-                    "time": time.time(),
-                },
-            )
+        except (ConnectionError, Conflict, httpx.HTTPError, ValueError, KeyError, sqlite3.Error):
+            # Money may have moved, so the owner is always told to reconcile. When even this
+            # cannot be saved, the ticket stays "executing": it cannot run twice, and the next
+            # start marks it for reconciliation.
+            try:
+                self.store.hold_action(executing, execution)
+            except (Conflict, sqlite3.Error):
+                logger.critical("a live action could not be recorded; ticket %s", ticket_id)
             raise ConnectionError(
                 "Execution needs owner reconciliation; no automatic retry will occur"
             ) from None

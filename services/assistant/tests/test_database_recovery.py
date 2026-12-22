@@ -189,6 +189,90 @@ def test_a_wrong_key_damage_or_existing_target_changes_nothing(settings, tmp_pat
     require(target.read_text() == "existing")
 
 
+def test_a_leftover_log_of_the_old_database_blocks_a_restore(settings, tmp_path) -> None:
+    Store(settings)
+    made = copy(settings)
+    for suffix in ("-wal", "-shm", "-journal"):
+        leftover = tmp_path / ("restored.sqlite3" + suffix)
+        leftover.write_bytes(b"old")
+        with pytest.raises(backup.BackupError, match="already exists"):
+            backup.restore(made, tmp_path / "restored.sqlite3", cipher(settings), 30)
+        leftover.unlink()
+    require(not (tmp_path / "restored.sqlite3").exists())
+
+
+def test_a_long_copy_is_refused_when_cut_reordered_or_mixed(settings, tmp_path, monkeypatch):
+    monkeypatch.setattr(backup, "CHUNK", 4096)
+    Store(settings).put("merchant", "ticket", "t1", {"text": "x"})
+    made, other = copy(settings), None
+    lines = made.read_bytes().splitlines(keepends=True)
+    monkeypatch.setattr(backup.time, "strftime", lambda *_: "20261222T000000Z")
+    other = copy(settings).read_bytes().splitlines(keepends=True)
+    require(len(lines) > 3)
+    target = tmp_path / "restored.sqlite3"
+    broken = [lines[:-1], lines[1:], [lines[1], lines[0], *lines[2:]], [*lines, lines[-1]]]
+    for wrong in (*broken, [other[0], *lines[1:]], []):
+        made.write_bytes(b"".join(wrong))
+        with pytest.raises(backup.BackupError):
+            backup.restore(made, target, cipher(settings), 30)
+        require(list(tmp_path.glob("restored*")) == [])
+    made.write_bytes(b"".join(lines))
+    require(backup.restore(made, target, cipher(settings), 30)["records"]["ticket"] == 1)
+
+
+def test_a_wrong_database_path_is_an_error_not_an_empty_copy(settings, tmp_path) -> None:
+    with pytest.raises(sqlite3.OperationalError):
+        backup.create(tmp_path / "typo.sqlite3", tmp_path / "out", cipher(settings), 5)
+    require(not (tmp_path / "typo.sqlite3").exists() and not backup.backups(tmp_path / "out"))
+
+
+def test_failing_copies_never_use_up_the_good_ones(settings, tmp_path) -> None:
+    Store(settings)
+    folder = settings.database_path.parent / "backups"
+    folder.mkdir()
+    for number in range(4):
+        (folder / f"regenai-assistant-2026122{number}T000000Z.sqlite3.enc").write_bytes(b"x")
+    for _ in range(3):
+        with pytest.raises(sqlite3.OperationalError):
+            backup.create(tmp_path / "missing.sqlite3", folder, cipher(settings), 4)
+    require(len(backup.backups(folder)) == 3, "Room for one new copy, and no more")
+
+
+def test_a_full_record_allowance_does_not_stop_backups_or_the_worker(settings, monkeypatch) -> None:
+    monkeypatch.setattr(settings, "max_records_total", 100)
+    monkeypatch.setattr(settings, "worker_poll_seconds", 0.01)
+    store = Store(settings)
+    for number in range(100):
+        store.put(f"visitor{number % 10}", "message", str(number), {"n": number})
+
+    async def run() -> None:
+        task = asyncio.create_task(worker.worker_loop(store, None, None))
+        await asyncio.sleep(1)
+        require(not task.done(), "The worker must keep running")
+        task.cancel()
+
+    asyncio.run(run())
+    require(store.get("system", "health", "backup") and store.get("system", "health", "worker"))
+    require(len(backup.backups(settings.database_path.parent / "backups")) == 1)
+
+
+def test_an_action_cut_off_by_a_restart_is_held_for_the_owner(settings, monkeypatch) -> None:
+    monkeypatch.setattr(settings, "worker_poll_seconds", 0.01)
+    store = Store(settings)
+    cut = {"state": "executing", "execution_audit_id": "execution:t1:3:outcome", "synthetic": False}
+    store.put("merchant", "ticket", "t1", cut)
+
+    async def run() -> None:
+        task = asyncio.create_task(worker.worker_loop(store, None, None))
+        await asyncio.sleep(1)
+        task.cancel()
+
+    asyncio.run(run())
+    require(store.get("merchant", "ticket", "t1")["state"] == "needs_reconciliation")
+    audit = store.get("merchant", "audit", "execution:t1:3:outcome")
+    require(audit["event"] == "action_needs_reconciliation")
+
+
 def test_the_worker_copies_when_due_and_survives_a_failure(settings, monkeypatch) -> None:
     store = Store(settings)
     folder = settings.database_path.parent / "backups"
@@ -216,7 +300,7 @@ def test_a_locked_database_answers_503_and_recovers(settings: Settings) -> None:
             blocker.execute("BEGIN IMMEDIATE")
             blocked = client.put("/assistant/api/memory", json={"text": "hello"})
             blocker.rollback()
-        require(blocked.status_code == 503 and "Nothing was changed" in blocked.json()["detail"])
+        require(blocked.status_code == 503 and "may already be saved" in blocked.json()["detail"])
         require(client.put("/assistant/api/memory", json={"text": "hello"}).status_code == 200)
 
 

@@ -51,7 +51,7 @@ class Settings(BaseModel):
     request_timeout_seconds: float = Field(gt=0, le=120)
     sqlite_timeout_seconds: float = Field(gt=0)
     backup_interval_seconds: int = Field(ge=300)
-    backup_keep: int = Field(ge=1, le=200)
+    backup_keep: int = Field(ge=2, le=200)
     rate_limits: dict[str, tuple[int, int]]
     refund_currencies: list[str]
     worker_poll_seconds: float = Field(gt=0)

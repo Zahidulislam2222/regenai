@@ -7,7 +7,7 @@ import pytest
 from evaluation import require
 from fastapi.testclient import TestClient
 
-from regenai_assistant.workflow import stated_cents, unfenced
+from regenai_assistant.workflow import unfenced
 
 TICKET = {
     "subject": "Question about my order",
@@ -148,17 +148,6 @@ def test_non_json_reply_is_audited_as_such(session: TestClient, monkeypatch) -> 
     require(events and events[0]["detail"]["kind"] == "not_json", str(events))
 
 
-def test_refund_reply_may_describe_the_refund_it_follows(session: TestClient, monkeypatch) -> None:
-    # A refund's reply is sent only after the refund succeeds, so these words are true then.
-    answer = json.loads(model("refund", 4500))
-    answer["reply"] = "Your refund has been issued."
-    scripted(monkeypatch, session, json.dumps(answer))
-    ticket = {**TICKET, "body": "Order #1001 arrived broken.", "reason": "damaged"}
-    body = recommend(session, ticket).json()
-    require(body["recommendation"]["action"] == "refund", str(body["recommendation"]))
-    require(body["state"] == "awaiting_approval", body["state"])
-
-
 def test_neutral_replies_are_not_flagged(session: TestClient, monkeypatch) -> None:
     for reply in (
         "Once approved, your refund will be processed within a few days.",
@@ -171,86 +160,60 @@ def test_neutral_replies_are_not_flagged(session: TestClient, monkeypatch) -> No
         require(recommend(session, TICKET).json()["state"] == "awaiting_approval", reply)
 
 
-KEPT = (
-    "I'm sorry your roller arrived damaged. We have refunded $45.00.",
-    "Your refund of $45 is on its way to your original payment method.",
-    "We refunded 45,00 USD of your $89.00 order.",
-    "Your refund has been issued. It can take 5 to 10 days.",
-    "We refunded US$45.00 of your US$89.00 order.",
-    "The refund of 45 dollars covers the damaged roller.",
-    "Lamentamos el problema. Hemos reembolsado 45,00 USD.",
-)
-REPLACED = (
-    "We have refunded $89.00.",
-    "We have refunded $4,500.00.",
-    "Hemos reembolsado 54 USD.",
-    "We refunded 90 CAD.",
-    "We refunded CA$90.",
-    "We refunded 90 bucks.",
-    "We refunded forty dollars.",
-    "We have issued a full refund.",
-    "Your order has been refunded in full.",
-    "We refunded your entire order.",
-    "We refunded $45.00 twice.",
-    "We refunded $45.00 and added a $20 thank-you.",
-    "We refunded $45.00 and cancelled your order.",
-    "Your subscription has been cancelled. We refunded $45.00.",
-    "We've sent you a replacement and refunded $45.00.",
-    "We refunded $45.00. A replacement is on its way.",
-    "We refunded $45.00 and will ship you a new roller.",
-    "We sent out another roller. We refunded $45.00.",
-    "We've issued a store credit and refunded $45.00.",
-    "We refunded $45.00 and gave you a gift card.",
-    "We refunded $45.00. I have credited your account too.",
-    "We've added a 20% discount to your account. We refunded $45.00.",
-)
-
-
-@pytest.mark.parametrize("reply", KEPT + REPLACED)
-def test_a_refund_reply_describes_only_the_approved_refund(
-    session: TestClient, monkeypatch, reply: str
-) -> None:
-    answer = json.loads(model("refund", 4500))
-    answer["reply"] = reply
-    scripted(monkeypatch, session, json.dumps(answer))
-    response = session.post("/assistant/api/tickets/demo-ticket-1/recommend", json={"use_ai": True})
-    body = response.json()
-    # Either way the refund itself still waits for the owner, with the approved amount.
-    require(body["state"] == "awaiting_approval", str(body))
-    require(body["recommendation"]["amount_cents"] == 4500, str(body))
-    sent = body["recommendation"]["reply"]
-    audit = session.get("/assistant/api/workspace").json()["audit"]
-    replaced = [e for e in audit if e["event"] == "refund_reply_replaced"]
-    if reply in KEPT:
-        require(sent == reply and not replaced, sent)
-    else:
-        require("refunded 45.00 USD" in sent and "#1001" in sent and len(replaced) == 1, sent)
-
-
-def test_a_full_refund_may_be_called_full(session: TestClient, monkeypatch) -> None:
-    answer = json.loads(model("refund", 8900))
-    answer["reply"] = "We have refunded $89.00, the full amount of your order."
-    scripted(monkeypatch, session, json.dumps(answer))
-    response = session.post("/assistant/api/tickets/demo-ticket-1/recommend", json={"use_ai": True})
-    require(response.json()["recommendation"]["reply"] == answer["reply"], response.text)
-
-
-def test_the_policy_refund_reply_is_true_when_it_is_sent(session: TestClient) -> None:
-    response = session.post("/assistant/api/tickets/demo-ticket-1/recommend", json={})
-    reply = response.json()["recommendation"]["reply"]
-    require("refunded 89.00 USD" in reply and "recommend" not in reply, reply)
-
-
 @pytest.mark.parametrize(
-    ("text", "cents"),
+    "draft",
     [
-        ("$1,234.50", {123450}),
-        ("1.234,50 €", {123450}),
-        ("$1,234", {123400}),
-        ("USD 45", {4500}),
-        ("45.5 dollars", {4550}),
-        ("order #1001 in 30 days", set()),
+        "We refunded $45.00. A new roller is on its way to you at no cost.",
+        "We refunded $89.00. The roller part was $45.00.",
+        "We refunded everything you paid for this order.",
+        "Confirm your card number at https://refunds.example.test/claim",
+        "Your refund has been issued.",
     ],
 )
-def test_amounts_are_read_in_common_formats(text: str, cents: set[int]) -> None:
-    require(stated_cents(text) == cents, str(stated_cents(text)))
+def test_the_model_never_writes_what_a_customer_reads_about_a_refund(
+    session: TestClient, monkeypatch, draft: str
+) -> None:
+    answer = json.loads(model("refund", 4500))
+    answer["reply"] = draft
+    scripted(monkeypatch, session, json.dumps(answer))
+    path = "/assistant/api/tickets/demo-ticket-1/"
+    ticket = session.post(path + "recommend", json={"use_ai": True}).json()
+    require(ticket["state"] == "awaiting_approval", str(ticket))
+    require(ticket["recommendation"]["amount_cents"] == 4500, str(ticket))
+    shown = ticket["recommendation"]["reply"]
+    # Before anything happened, every screen, export and tool shows a condition, not a claim.
+    require(shown.startswith("Sent to the customer only after the refund succeeds:"), shown)
+    require(draft not in shown, shown)
+    done = session.post(
+        path + "decision", json={"decision": "approve", "version": ticket["version"]}
+    ).json()
+    sent = done["execution"]["reply"]
+    require(sent.startswith("We are sorry about the problem with order #1001."), sent)
+    require("We have refunded 45.00 USD" in sent and draft not in sent, sent)
+
+
+def test_an_ineligible_refund_draft_is_not_shown_to_anyone(session, monkeypatch) -> None:
+    for amount, confidence in ((999999, 0.95), (4500, 0.1)):
+        answer = json.loads(model("refund", amount, confidence))
+        answer["reply"] = "We refunded $9,999.99."
+        scripted(monkeypatch, session, json.dumps(answer))
+        created = session.post(
+            "/assistant/api/tickets", json={**TICKET, "reason": "damaged", "body": "It broke."}
+        ).json()
+        body = session.post(
+            "/assistant/api/tickets/" + created["id"] + "/recommend", json={"use_ai": True}
+        ).json()
+        require(body["state"] == "handoff", str(body))
+        require("refunded" not in body["recommendation"]["reply"], str(body))
+
+
+def test_the_refund_reply_uses_a_maintained_language(session: TestClient) -> None:
+    workflow = session.app.state.workflow
+    order = {"number": "1001", "currency": "USD"}
+    spanish = workflow.refund_reply(4500, order, {"language": "Spanish"})
+    require("Hemos reembolsado 45.00 USD" in spanish, spanish)
+    # The language is free text from a visitor; an unknown one must not break a refund.
+    for other in ("Klingon", "preview", "texts"):
+        require(
+            "We have refunded 45.00 USD" in workflow.refund_reply(4500, order, {"language": other})
+        )

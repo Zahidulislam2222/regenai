@@ -80,12 +80,16 @@ def backup_when_due(store: Store) -> None:
 
 
 async def worker_loop(store: Store, workflow: Workflow, integrations: Integrations) -> None:
+    recovered = False
     while True:
         try:
+            if not recovered:
+                store.hold_interrupted_actions()
+                recovered = True
             store.put("system", "health", "worker", {"heartbeat": time.time()})
             await asyncio.to_thread(backup_when_due, store)
             await work_once(store, workflow, integrations)
-        except sqlite3.OperationalError:
+        except (sqlite3.OperationalError, BudgetExceeded):
             # Locked or full: keep the service answering. A missing heartbeat turns health red.
             logger.error("background round skipped: database unavailable")
         await asyncio.sleep(store.settings.worker_poll_seconds)
