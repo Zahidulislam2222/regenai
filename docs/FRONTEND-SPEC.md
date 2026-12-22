@@ -1,5 +1,7 @@
 # Recovery lab — frontend acceptance specification
 
+> **Record of 21 September 2026.** The design direction still applies; the storefront now reads its catalog from Shopify. Current structure: [ARCHITECTURE.md](ARCHITECTURE.md).
+
 Written before implementation, 2026-09-21. Scope: local customer storefront for review.
 
 ## Direction and alternatives
@@ -52,7 +54,7 @@ Checked 2026-09-21. Shared playbook and its source transcripts informed process;
 - [Jitter production account](https://tympanus.net/codrops/2025/09/02/a-behind-the-scenes-look-at-the-new-jitter-website/): motion must be designed with the narrative rather than appended to generic cards.
 - [Motion scroll](https://motion.dev/docs/react-scroll-animations), [accessibility](https://motion.dev/docs/react-accessibility): existing installed motion runtime can own bounded scroll transforms; preserve static content and preference changes.
 - [OpenRouter image contract](https://openrouter.ai/docs/guides/overview/multimodal/image-generation), [video contract](https://openrouter.ai/docs/guides/overview/multimodal/video-generation): inventory queried directly. Latest precision image model found: GPT Image 2.5 Sunburst; video: Seedance 2.5. Capability and spend evidence stays private. User explicitly authorized these paid routes; existing key cap remains unchanged.
-- Blender executable verified: 5.2.1 LTS. Use controlled authored geometry when an exact camera/object relationship matters; generated film remains illustrative.
+- Blender executable verified: 5.2.1 LTS. Use controlled authored geometry when an exact camera/object relationship matters; generated film is never shown as a real product.
 
 ## Asset plan
 

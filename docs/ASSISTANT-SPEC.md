@@ -1,6 +1,6 @@
 # RegenAI support assistant acceptance contract
 
-The assistant extends the existing Shopify project with a Python service and a browser interface. It supports continuous background operation and an owner-supervised support workflow. Approval is required before financial or outbound communication actions. A running service is not evidence of measured 24/7 uptime.
+Updated 2026-12-22. The assistant adds a Python service and a browser interface to the storefront. It supports continuous background operation and an owner-supervised support workflow. Approval is required before financial or outbound communication actions. A running service is not evidence of measured 24/7 uptime.
 
 ## Required behavior
 
@@ -12,14 +12,26 @@ The assistant extends the existing Shopify project with a Python service and a b
 | Operations | Durable scheduled work, retries, restart recovery, readiness, bounded costs and setup/incident logs. |
 | Connections | Least-privilege Shopify and inbox connectors; expiring-token recovery and integration diagnostics. Unconfigured services stay disabled. |
 | Multimodal | Image understanding, live-web retrieval and voice/media adapters with truthful availability indicators. |
-| Delivery | Claude installation guide, MCP tools, skill/rulebook files, per-client setup record and a reproducible walkthrough. |
+| Delivery | Claude installation guide, MCP tools, skill/rulebook files, and a setup record for each client. |
 | Security | Server-only credentials, authorization and isolation on every endpoint, same-origin mutation protection, bounded inputs, encrypted private records and no secret logging. |
 | Release | Tests, type/lint/security/build gates, real HTTP/browser flows, independent review, pre-deploy drift snapshot, rollback and local/live hash parity. |
 
-## application boundary
+## What it must never do
 
-workspace orders and tickets may demonstrate the complete approval workflow. They must never be described as actual Shopify refunds or sent customer email. Real Shopify/inbox execution requires configured credentials, the appropriate scopes, a bound approval and an auditable authoritative order lookup. Unknown policy and sensitive cases go to a human.
+- Spend money or send a message without a person's approval of the exact ticket version, amount, recipient and text.
+- Repeat a refund or email after an unclear result.
+- Describe a workspace example as a real Shopify refund or a sent email.
+- Decide a health, legal or safety question. These go to a person.
+- Show one visitor's or client's data to another.
 
-## Human role requirements
+## Result
 
-The software cannot establish the applicant's English fluency, actual admin experience, NDA signature, desired rate or availability for 9am–1pm US Central calls. The delivery documentation must support the paid-trial setup and Loom walkthrough without inventing those facts.
+| Requirement | State |
+|---|---|
+| Conversation, memory, languages, image understanding | Live |
+| Policies, recommendations, approvals, hand-over, audit | Live |
+| One refund and one reply per approval | Verified on a test order; switched off on the live site |
+| Shopify and Gmail connections | Verified; other inboxes are built and need the client's own access |
+| Restart, backup and recovery | Live and tested |
+
+Checks and limits are in [EVIDENCE.md](EVIDENCE.md#assistant-quality).

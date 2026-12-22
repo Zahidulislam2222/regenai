@@ -44,7 +44,7 @@ Owner credentials, delegated grants, CI secrets and encryption keys have separat
 
 ## Documentation synchronization
 
-After verified GitHub publication, inspect the existing public Google Doc. Update needed sections in place with revision-aware changes; preserve unique content, styles and tabs. Export the same document as PDF to a temporary private path and validate content/pages before replacing the canonical local PDF. If update/export fails, keep the last known-good PDF.
+After verified GitHub publication, inspect the existing technical overview. Update needed sections in place with revision-aware changes; keep the earlier text in the version history. Export the same document as PDF to a temporary private path and validate content/pages before replacing the canonical local PDF. If update/export fails, keep the last known-good PDF.
 
 ## Pipeline boundaries
 

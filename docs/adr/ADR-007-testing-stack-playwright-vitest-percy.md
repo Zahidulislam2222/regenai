@@ -21,7 +21,7 @@ RegenAI Phase 1 ships 22 routes, a custom app (D15+), 4 Shopify Functions, and a
 | E2E | **Playwright** | First-class Shopify dev-store support, retry + trace + video debug, multi-browser matrix free, no Cypress license anxiety |
 | Unit + component | **Vitest** | Vite-native (same build pipeline as storefront), Jest-compatible API, 5× faster than Jest for the same project |
 | A11y | **axe-core via @axe-core/playwright** | Reuses Playwright infra, runs in CI, 0 false positives with proper tag filters |
-| Visual regression | **Percy (only)** | Reused from Kindred Grove account; single vendor for visual-diff (Chromatic rejected — duplicate tool for same job) |
+| Visual regression | **Percy (only)** | Single vendor for visual-diff (Chromatic rejected — duplicate tool for same job) |
 | Perf budgets | **Lighthouse CI** | Industry-standard, budget.json assertions, perf + a11y + SEO + best-practices in one run |
 | Contract | **GraphQL Code Generator + Vitest diff** | Generates types from live schema; git diff catches drift |
 | Load | **k6** | OSS, k6-cloud-free-tier covers project scale |

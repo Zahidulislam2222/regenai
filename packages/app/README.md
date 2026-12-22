@@ -1,21 +1,21 @@
 # Merchant app — `packages/app`
 
-The backend of RegenAI: a standalone Shopify merchant app on Cloudflare Workers, plus three deployable Shopify Functions written in Rust. The separate discount-stacking rule crate requires a supported API redesign before deployment.
+A Shopify merchant app on Cloudflare Workers with its own database, plus checkout rules written in Rust. It runs separately from the storefront and the support assistant.
 
-> **Status: local security and privacy repair, not redeployed.** The prior development Worker's production and preview `workers.dev` URLs were disabled and verified on 2026-10-04. Authentication, uninstall and privacy webhook paths passed local tests and loopback HTTP checks. Isolated remote data, secrets, migrations, Shopify subscriptions, full review and release checks remain required before merchant use.
+> **Status: verified on staging, 2026-12-22.** The app was installed on a real test store, opened by a signed-in merchant and uninstalled again; the uninstall removed its key and sessions. It is not offered to other merchants yet: the open points are in the [security model](../../docs/SECURITY-MODEL.md#4-known-gaps-and-release-blockers).
 
 ## What it does
 
 | Area | Route / module | Status |
 |---|---|---|
-| App install — OAuth start | `app/routes/auth.install.tsx` | Built |
-| OAuth callback — shop-domain validation, browser-bound single-use state, HMAC verification, token exchange | `app/routes/auth.callback.tsx` | Local repair built; remote migration and secret configuration pending |
-| Product-claim review queue — intended for staff to review product-copy changes before publishing | `app/routes/admin.reviews.tsx`, `app/routes/admin.review-detail.tsx` | Local list/detail require opaque merchant session and bound shop query; submission and approval remain planned |
-| Shopify API helpers | `app/lib/shopify.ts` | Built |
-| App uninstall webhook | `app/routes/webhooks.app-uninstalled.ts` | Locally built and HTTP-tested; not subscribed or deployed |
-| Privacy webhooks and merchant queue | `app/routes/webhooks.privacy.ts`, `app/routes/admin.privacy.tsx` | Three topics built and locally HTTP-tested; subscriptions are configured privately but unreleased, and remote delivery unverified |
+| App install — OAuth start | `app/routes/auth.install.tsx` | Verified on staging |
+| OAuth callback — shop-domain validation, browser-bound single-use state, HMAC verification, token exchange | `app/routes/auth.callback.tsx` | Verified on staging |
+| Product-claim review queue — intended for staff to review product-copy changes before publishing | `app/routes/admin.reviews.tsx`, `app/routes/admin.review-detail.tsx` | List and detail verified for the signed-in shop only; submitting and approving are planned |
+| Shopify API helpers | `app/lib/shopify.ts` | Verified on staging |
+| App uninstall webhook | `app/routes/webhooks.app-uninstalled.ts` | Verified with Shopify's own message after a real uninstall |
+| Privacy webhooks and merchant queue | `app/routes/webhooks.privacy.ts`, `app/routes/admin.privacy.tsx` | Three topics verified on staging with signed messages; Shopify's own message not seen yet |
 | Orders | — | Planned |
-| Shopify Functions | [`extensions/`](extensions/README.md) | Three current-schema crates in an inactive draft; store activation unverified |
+| Shopify Functions | [`extensions/`](extensions/README.md) | Two rules verified in Shopify's checkout; company prices built |
 
 ## Stack
 
@@ -54,11 +54,11 @@ From `packages/app`:
 | Function unit tests | `cargo test --workspace` |
 | Build one Function to WASM | `cargo build --release --target wasm32-unknown-unknown -p cart-contraindication` |
 
-`npm run deploy` and `npm run migrate:remote` change live Cloudflare resources. Do not run them until environments are isolated (SEC-04) and the release is approved.
+`npm run deploy` and `npm run migrate:remote` change live Cloudflare resources. Run them only for an approved release and with the environment named, for example `--env staging`.
 
 ## Configuration
 
-Worker bindings and non-secret variables live in `wrangler.toml`; typed limits live in `app/lib/merchant-config.ts`. Secrets (`SHOPIFY_API_KEY`, `SHOPIFY_API_SECRET`, `SHOPIFY_TOKEN_ENC_KEY`) are set with `wrangler secret put`, never committed. Preview and staging have no D1 binding until isolated databases are provisioned. The production encryption key is prepared privately but has not been configured remotely; the merchant app must not be redeployed before that and all six migrations are verified. The ignored Shopify app config now declares relative uninstall and privacy webhook subscriptions, but its application URL still points to Shopify's default page; no app version release or real delivery has been made.
+Worker bindings and non-secret variables live in `wrangler.toml`; typed limits live in `app/lib/merchant-config.ts`. Secrets (`SHOPIFY_API_KEY`, `SHOPIFY_API_SECRET`, `SHOPIFY_TOKEN_ENC_KEY`) are set with `wrangler secret put`, never committed. Staging has its own Worker, database and secrets; preview has no database and refuses to start work without one. The webhook addresses in the app configuration must be complete, because Shopify adds a short address to the app's start address.
 The tracked [`shopify.app.example.toml`](shopify.app.example.toml) documents the required subscriptions and safe placeholder URLs for a fresh clone. The real linked app configuration remains ignored.
 
 ## Scaling notes
@@ -67,7 +67,7 @@ The Worker platform scales request execution within its documented limits; appli
 
 ## Publication boundary
 
-The deployed Python support backend is a separate service. Publishing this repository does not activate this merchant Worker, its draft Functions, subscriptions or remote migrations. The optional Workers workflow requires manual dispatch and explicit repository opt-in.
+Publishing this repository does not deploy the app, its Functions or database changes. The Workers workflow has to be started by hand and enabled for the repository first.
 
 ## Related
 

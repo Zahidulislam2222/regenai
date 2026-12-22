@@ -1,8 +1,18 @@
 # Scalability and capacity plan — 10k to 1M+ concurrent users
 
-Updated 2026-10-08. Earlier commerce provider limits below were checked on 2026-09-24 and require current account-specific revalidation before use. Owner of task IDs and acceptance criteria: [PROJECT_PLAN.md §12B](../PROJECT_PLAN.md#12b-scalability-workstream-s--credible-path-to-10k1m-active-sessions). Related: [ARCHITECTURE.md](ARCHITECTURE.md), [RELIABILITY.md](RELIABILITY.md), [WORKLOAD-CONTRACT.md](WORKLOAD-CONTRACT.md).
+Updated 2026-12-22. Related: [ARCHITECTURE.md](ARCHITECTURE.md), [RELIABILITY.md](RELIABILITY.md), [WORKLOAD-CONTRACT.md](WORKLOAD-CONTRACT.md), [ROADMAP.md](ROADMAP.md).
 
-> **Status: designed architecture, not measured capacity.** This document explains how RegenAI is designed to serve 1,000,000+ simultaneous active shoppers and what each tier requires. No load test at these volumes has been run. Numbers below are labelled either *verified provider limit* (checked against official documentation on 2026-09-24) or *planning assumption*. A capacity claim is made only after a measured test — see §8.
+> **Status: a designed path, not a measured capacity.** This document shows how RegenAI grows to more than 1,000,000 people active at the same time, what each step needs and how it is proven. Provider limits were checked in the official documentation on 2026-12-22 and are marked *verified*. Everything else is a planning assumption. A capacity is claimed only after a measured test (§8).
+
+**In short**
+
+| Question | Answer |
+|---|---|
+| Who carries the heaviest work? | Shopify runs checkout, payment, orders and stock. Cloudflare answers most page requests from its cache |
+| What does RegenAI scale itself? | Storefront servers without memory of their own, and the assistant with its database |
+| What decides the cost and size? | The share of requests answered by the CDN: at 1M people, 99% cached means about 2,000 requests per second for our servers instead of 33,000 |
+| How many steps? | Four: today, 10k, 100k, 1M+. Each adds infrastructure and is tested before the next |
+| Where are we today? | First step: one server. The largest measured load is small and local (§9) |
 
 ## 1. What "1M concurrent users" means here
 
@@ -23,9 +33,9 @@ The design deliberately pushes the hardest parts of commerce onto platforms that
 |---|---|---|
 | Checkout, payments, orders, inventory | Shopify | Shopify operates the commerce system of record. Its aggregate traffic history does not establish capacity or allocated quotas for this application. |
 | Storefront API (catalog, cart) | Shopify | *Verified provider limit:* "requests from real buyers aren't subject to a fixed request-per-minute limit"; a separate checkout-creation throttle applies; bot traffic is limited ([Storefront API](https://shopify.dev/docs/api/storefront)). |
-| Shopify Functions (pricing, validation, delivery) | Shopify | Execute inside Shopify's checkout; *verified limits:* 11M instructions, 256 kB binary, 128 kB input per run ([Function limits](https://shopify.dev/docs/api/functions/latest)). No RegenAI server involved. |
+| Shopify Functions (pricing, validation, delivery) | Shopify | Execute inside Shopify's checkout; *verified limits:* 11 million instructions, 256 KiB program, 128 kB input per run for carts up to 200 lines. Custom apps with Functions need a Plus store ([Function limits](https://shopify.dev/docs/api/functions/latest)). No RegenAI server involved. |
 | CDN, TLS, DDoS absorption | Cloudflare | Global anycast network in front of the origin. |
-| Merchant app | Cloudflare Workers | *Verified:* "no general limit on requests per second" on the Paid plan; Free plan capped at 100,000 requests/day ([Workers limits](https://developers.cloudflare.com/workers/platform/limits/)). |
+| Merchant app | Cloudflare Workers | *Verified:* no general limit on requests per second; the Free plan stops at 100,000 requests a day, the Paid plan has no daily limit ([Workers limits](https://developers.cloudflare.com/workers/platform/limits/)). |
 | Storefront rendering (Hydrogen SSR) | RegenAI | **The part RegenAI must scale itself.** Stateless containers behind a load balancer, protected by CDN caching. |
 
 ## 3. Capacity model
@@ -49,7 +59,7 @@ What the table shows:
 
 1. **The CDN hit ratio is the single most important variable.** At 1M sessions, a 99% hit ratio means the origin sees ~2,000 rps; a cold cache means ~33,000 rps (~67,000 during a 2× burst) — a 17× difference. Cache design, warm-up and stampede protection are therefore first-class engineering work (§5).
 2. **Checkout volume is small relative to browsing** and is processed by Shopify.
-3. **Origin sizing comes from measurement, not guesswork.** If one storefront instance sustains `P` requests/second at the latency target (measured in §8), the required count is `ceil(origin_burst_rps ÷ P) + spare capacity`, spread across at least two failure domains. *Illustration only:* if `P = 150`, T3 needs 27 instances plus spares; the real `P` is unknown until tested.
+3. **Origin sizing comes from measurement, not guesswork.** If one storefront instance sustains `P` requests/second at the latency target (measured in §8), the required count is `ceil(origin_burst_rps ÷ P) + spare capacity`, spread across at least two failure domains. As a calculation example: with `P = 150`, step T3 needs 27 instances plus spares. The real `P` is unknown until it is tested.
 
 ## 4. Bottlenecks by layer and how each is removed
 
@@ -59,8 +69,8 @@ What the table shows:
 | Storefront SSR CPU | Per-instance throughput `P` | Stateless horizontal scaling; streaming SSR; bounded concurrency with fast `503` + `Retry-After` instead of queue collapse |
 | Storefront API sub-requests | Shopify cannot tell buyers apart if all calls come from one server IP → throttling | Forward `Shopify-Storefront-Buyer-IP` on every server-side call, as Shopify requires; cache public queries (Hydrogen sub-request cache); private data never cached |
 | Checkout creation throttle | Shopify returns `200 Throttled` above its per-minute checkout limit | Client retry with exponential backoff and jitter, as Shopify recommends; clear "high demand" UX; queue page for launches |
-| Shopify Admin API | *Verified:* 100 pts/s (Standard), 200 (Advanced), 1,000 (Plus), 2,000 (Commerce Components); 1,000-point max per query ([Admin rate limits](https://shopify.dev/docs/apps/build/apis/graphql-admin/rate-limits)) | Never on the buyer path. Merchant jobs budget points, use bulk operations and back off on throttle |
-| Merchant app database (D1) | *Verified:* each D1 database is single-threaded — about 1,000 queries/s at 1 ms per query, 10 GB max size on the Paid plan ([D1 limits](https://developers.cloudflare.com/d1/platform/limits/)) | Webhooks land in a durable queue, then idempotent workers write in batches; D1 read replication for reads; per-shop databases or a managed Postgres if measured writes approach the limit |
+| Shopify Admin API | *Verified:* 100 points/s (Standard), 200 (Advanced), 1,000 (Plus), 2,000 (Enterprise); one query may cost at most 1,000 points ([Admin rate limits](https://shopify.dev/docs/apps/build/apis/graphql-admin/rate-limits)) | Never on the buyer path. Merchant jobs budget points, use bulk operations and back off on throttle |
+| Merchant app database (D1) | *Verified:* each D1 database is single-threaded — about 1,000 queries/s at 1 ms per query, 10 GB max size on the Paid plan ([D1 limits](https://developers.cloudflare.com/d1/platform/limits/)) | Webhooks land in a durable queue, then idempotent workers write in batches; D1 read replication for reads, last announced as a public beta; per-shop databases or a managed Postgres if measured writes approach the limit |
 | Webhook bursts | Order spikes produce webhook spikes; Shopify retries failed deliveries | Acknowledge fast after HMAC verification, enqueue, deduplicate by webhook ID, dead-letter queue with replay |
 | Sessions and cart state | In-process state breaks when requests hit different instances | Stateless handlers; cart lives in Shopify; session in signed cookies or a shared store — never instance memory |
 | Single host (current frontend) | One VPS is one failure domain | Tier T2+ requires independent hosts or managed container platform across zones/regions (§6) |
@@ -84,7 +94,7 @@ These are enforced in code review and, where possible, in tests. Status per rule
 | **T0 — today** | Hydrogen storefront and Python assistant: two containers on one host behind Cloudflare and Caddy; SQLite with sensitive record payloads encrypted | — |
 | **T1 — 10k** | Hydrogen containers (≥2) behind a load balancer; Cloudflare caching of public pages; external uptime probes | Infrastructure addition; application boundaries from §5 must already exist |
 | **T2 — 100k** | Independent hosts in ≥2 availability zones or a managed container platform with autoscaling; shared session/cache store; queue-backed webhooks; centralised metrics and alerting | Infrastructure addition + configuration |
-| **T3 — 1M+** | Multi-region origin (US + EU) with health-checked load balancing and failover; autoscaling on CPU and request latency; pre-launch cache warming; Shopify Plus with a coordinated capacity review for planned flash sales; distributed load testing before each major event | Infrastructure addition, provider/commercial change; application, storage and regional-consistency changes verified before promotion |
+| **T3 — 1M+** | Multi-region origin (US + EU) with health-checked load balancing and failover; autoscaling on CPU and request latency; pre-launch cache warming; Shopify Plus with a coordinated capacity review for planned sales; distributed load testing before each major event | Infrastructure addition, provider/commercial change; application, storage and regional-consistency changes verified before promotion |
 
 Kubernetes, microservices and sharding are not assumed. They are introduced only when measurement shows a need.
 
@@ -121,7 +131,7 @@ Test programme (k6, arrival-rate executors, scenarios defined in [WORKLOAD-CONTR
 4. **Failure tests** — kill an instance, slow down an upstream, and verify recovery and no retry storms.
 5. **Tier tests** — T1 and T2 against staging with stubbed Shopify; T3 only with provider coordination. Shopify, Cloudflare and shared hosts are never flooded without authorization.
 
-CI fails on missed thresholds, dropped iterations or missing scenarios. The load workflow is started by hand and runs the one built scenario, a local browse test within the approved limits. The programme above has not started: it needs higher limits than the owner has approved.
+CI fails on missed thresholds, dropped iterations or missing scenarios. The load workflow is started by hand and runs the one built scenario, a local browse test within the approved limits. The larger tests start in stage 3 of the [roadmap](ROADMAP.md), on infrastructure that is built and approved for them.
 
 ## 9. Evidence status
 
@@ -129,13 +139,13 @@ CI fails on missed thresholds, dropped iterations or missing scenarios. The load
 |---|---|---|
 | Checkout, payments and Functions run on Shopify | **By design** | Architecture; hosted checkout is used |
 | Hydrogen frontend behind Cloudflare with immutable browser asset caching | **Live** | [FRONTEND-DEPLOYMENT.md](FRONTEND-DEPLOYMENT.md); cache headers in [`deploy/frontend/nginx.conf`](../deploy/frontend/nginx.conf) |
-| Typed settings boundary for the storefront | **Built** | Storefront settings unit tests |
-| Bounded, public-only Node cache with private-data isolation tests | **Built** | `packages/storefront/tests/unit/cache-node.test.ts`, `hydrogen-node-privacy.test.ts`; integrated acceptance pending |
+| Typed settings boundary for the storefront | **Live** | Settings unit tests; in the live release |
+| Bounded, public-only Node cache with private-data isolation tests | **Live** | `packages/storefront/tests/unit/cache-node.test.ts`, `hydrogen-node-privacy.test.ts` |
 | Stateless multi-instance storefront behind a balancer | **Verified locally** | Two copies behind Caddy on one computer; one copy stopped and started again during the run, 0 of 111 requests failed (2026-12-22). [`deploy/local-scale`](../deploy/local-scale/compose.yaml). Independent hosts are not built |
 | Buyer-IP forwarding to Storefront API | **Planned** | Required before any load test against Shopify |
-| Queue-backed idempotent webhooks | **Planned** | PROJECT_PLAN C07/S03 |
+| Queue-backed idempotent webhooks | **Planned** | Stage 3 of the [roadmap](ROADMAP.md) |
 | k6 scenario with failing thresholds | **Built** | [`tests/load`](../tests/load/scenarios/browse.js); started by hand in GitHub Actions, refuses a profile above the approved limits |
-| Measured per-instance throughput `P` | **Not measured** | The approved local limit is 2 request starts per second, far below saturation. Test 1 in §8 needs an owner decision |
+| Measured per-instance throughput `P` | **Not measured** | The local test stops at 2 request starts per second, far below the limit of a server. Test 1 in §8 measures it |
 | Highest measured load | **2 request starts/s, 5 virtual users, 60 s** | Median 11 ms, p95 49 ms, p99 75 ms on a developer computer without internet; not a capacity figure |
 
 ## 10. Assistant workload and AI concurrency
@@ -151,9 +161,9 @@ input_tokens_per_minute   = requests_per_minute × mean_input_tokens
 output_tokens_per_minute  = requests_per_minute × mean_output_tokens
 ```
 
-Planning illustration only: `U=1,000,000`, `s=0.01`, `m=0.2`, `L=10` gives about 33 requests/second and 333 in-flight generations. If all users send one message/minute, demand instead reaches about 16,667 requests/second and 166,667 in-flight generations. Neither figure has been tested or contracted. Images, web retrieval, context growth, retries and human-review traffic need separate payload and latency distributions.
+Calculation example: `U=1,000,000`, `s=0.01`, `m=0.2`, `L=10` gives about 33 requests/second and 333 in-flight generations. If all users send one message/minute, demand instead reaches about 16,667 requests/second and 166,667 in-flight generations. Neither figure has been tested or contracted. Images, web retrieval, context growth, retries and human-review traffic need separate payload and latency distributions.
 
-Provider request/token quotas and shared model availability can constrain the service before CPU does. Admission control must reserve a tenant budget and provider capacity before starting inference, use a bounded queue, expose waiting/retry guidance, and stop paid work when budgets are exhausted. Shed excess requests rather than create an unlimited backlog. Read the actual provider/account quotas; a platform scaling claim is not a model-capacity agreement.
+Provider request/token quotas and shared model availability can constrain the service before CPU does. Admission control must reserve a tenant budget and provider capacity before starting inference, use a bounded queue, expose waiting/retry guidance, and stop paid work when budgets are exhausted. Shed excess requests rather than create an unlimited backlog. Claude's limits count requests, input and output tokens per minute for each organization; text read from the prompt cache does not count as input, and a sharp jump in traffic can be refused even below the limits ([rate limits, checked 2026-12-22](https://platform.claude.com/docs/en/api/rate-limits)). A 1M+ step therefore needs an agreed limit and a gradual ramp.
 
 ## 11. Distributed assistant architecture — planned
 
