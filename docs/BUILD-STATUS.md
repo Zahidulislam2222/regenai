@@ -6,11 +6,13 @@
 
 | Area | Result |
 |---|---|
-| Live site | Storefront and assistant released together after a trial on a copy of the live data: 184 files match, 13 of 13 server checks pass, assistant data unchanged. Rolled back and forward again as a drill: 45 seconds back, 5 seconds without a shop page |
+| Live site | Storefront and assistant released together after a trial on a copy of the live data: 184 files match, 13 of 13 server checks pass, assistant data unchanged. The release before it was rolled back and forward again as a drill: 45 seconds back, 5 seconds without a shop page |
 | Staging site | Same storefront image, with customer accounts switched on: 160 files match, 14 of 14 checks pass |
-| Assistant | 297 tests, lint, types and security scan pass (282 in the live release; the 15 later ones cover closing a failed refund, which reaches the live site with the next release). Anthropic is the first provider and OpenRouter the fallback; the fallback answers today because the Anthropic account has no credit |
-| Storefront | 255 tests pass, one Windows-only skip; types, lint and build pass; accessibility scans pass in both catalogue modes |
-| Merchant app | Isolated staging Worker and database. Shop A could not read, change or export the data of shop B with signed test shops. Bad signatures, forged sessions and replayed sign-ins were refused |
+| Assistant | 297 tests, lint, types and security scan pass (all in the live release). Anthropic is the first provider and OpenRouter the fallback; the fallback answers today because the Anthropic account has no credit |
+| Storefront | 257 tests pass, one Windows-only skip; types, lint and build pass; accessibility scans pass in both catalogue modes |
+| Merchant app | Isolated staging Worker and database. Shop A could not read, change or export the data of shop B with signed test shops. Bad signatures, forged sessions and replayed sign-ins were refused. Installed on the test store: the contraindication block and the delivery rule worked in Shopify's checkout, and a real uninstall removed the key and the sessions. The first uninstall message had ended in a 404 because of a short address; fixed and repeated |
+| Screen reader | The real NVDA reads the live shop by script. It found four faults that automatic scans had not reported: the chat lost the reader's place, the finder changed silently, the search count was read as "1tool" and names ran into messages. All fixed and released; every step passes on the live site |
+| Outside uptime check | A dead address twice raised one alert, received by email within a minute, and recovery closed it. The ten-minute schedule starts with the merge |
 | Recovery | Encrypted copy every 15 minutes, one a day on another computer with an automatic test restore |
 | Load | Two storefront copies on one computer: 111 requests, none failed, 95% within 49 ms, with one copy stopped on purpose |
 | Reviews | The recovery work went through five rounds with an independent reviewer. The first verdict on the recovery work was "do not ship"; every blocker was fixed and the last verdict is "ship" with live actions off |
@@ -18,7 +20,7 @@
 
 Deferred by the owner by name: company price tiers, discount stacking, the commercial rows D01 to D04 and D06 (company sales, markets, subscriptions, checkout extensions, affiliate and consultation) and the recommendation rows E03 to E06 (AI ranking, vector search, reporting).
 
-Waiting for the owner: installing the merchant app on the test store, which the two Shopify Functions, a real uninstall and an accepted privacy delivery depend on; one sign-in on staging for the new account pages; the screen-reader test; credit for the Anthropic account and the evaluation with it; the merge, which starts the outside uptime check and its 30-day window.
+Waiting for the owner: the merge of the pull request, which starts the outside uptime check and its 30-day window; credit for the Anthropic account and the evaluation with it. Not seen yet: a privacy message sent by Shopify itself, which follows about 48 hours after an uninstall.
 
 Each claim with its source, test and limits: [EVIDENCE.md](EVIDENCE.md).
 

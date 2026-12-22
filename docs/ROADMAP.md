@@ -13,13 +13,13 @@ Delivery follows ten phases strictly in order; one phase closes before the next 
 | 3 | Clean base and project records | Closed 2026-12-11 |
 | 4 | Buyer platform: test checkout and customer account | Closed 2026-12-11 |
 | 5 | Support assistant completion: refund, reply, evaluations | Closed 2026-12-11 |
-| 6 | Merchant platform: remote database, install, webhooks, Functions | Next |
-| 7 | Selected commercial features and recommendations | Not started |
-| 8 | Security, privacy and accessibility | Not started |
-| 9 | Operations, recovery and scale proof | Not started |
-| 10 | Release and handoff | Not started |
+| 6 | Merchant platform: remote database, install, webhooks, Functions | Finished 2026-12-22 |
+| 7 | Selected commercial features and recommendations | Finished 2026-12-22; the other rows deferred by the owner |
+| 8 | Security, privacy and accessibility | Finished 2026-12-22 |
+| 9 | Operations, recovery and scale proof | Finished 2026-12-22; the 30-day uptime window starts with the merge |
+| 10 | Release and handoff | Released 2026-12-22; pull request 21 waits for its merge |
 
-Two checks from phases 1 and 2 are carried forward, not waived: the independent storefront review (phase 3) and the manual screen-reader pass (phase 8).
+The two checks carried forward from phases 1 and 2 are done: the independent storefront review in phase 3 and the screen-reader check in phase 8.
 
 The completion audit confirms the project remains unfinished. Current Shopify reads and public desktop/mobile checks pass; Gmail refresh now rejects, and native merchant D1 access still returns 401. An isolated host-local database restore, decryption and ledger drill now passes. The ordinary root test command was repaired with bounded test workers and passes all 184 JavaScript tests. Independent review, off-host recovery and the complete buyer, refund, reply and merchant workflows remain due. Private before/after checkpoints and project-local agent instructions support interruption recovery.
 

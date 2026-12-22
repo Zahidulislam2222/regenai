@@ -28,7 +28,7 @@ export const steps = {
     for (const path of ['/help', '/']) {
       await reader.open(path);
       // NVDA starts on the first item, which must be the skip link.
-      await reader.key('Down');
+      await reader.hear(`${path} wake up`, () => reader.key('Down'));
       const first = await reader.hear(`${path} first item`, () => reader.key('Ctrl+Home'));
       expect(/skip to main content/i.test(first), `${path} does not start with the skip link`);
       await reader.hear(`${path} Enter`, () => reader.key('Enter'), settle);
@@ -40,7 +40,7 @@ export const steps = {
   },
   '2 headings': async (reader, expect) => {
     await reader.open('/');
-    await reader.key('Ctrl+Home');
+    await reader.hear('to the top', () => reader.key('Ctrl+Home'));
     const levels = (await repeat(reader, 'H', 'H', 12))
       .map((said) => Number(said.match(/heading\s+level (\d)/i)?.[1])).filter(Boolean);
     expect(levels[0] === 1, 'the first heading is not level 1');
@@ -50,7 +50,7 @@ export const steps = {
   '3 landmarks': async (reader, expect) => {
     // The page starts inside the banner, so D from the top names the others and Shift+D comes back to it.
     await reader.open('/');
-    await reader.key('Ctrl+Home');
+    await reader.hear('to the top', () => reader.key('Ctrl+Home'));
     const said = [...await repeat(reader, 'D', 'D', 9), await reader.hear('top', () => reader.key('Ctrl+Home')),
       await reader.hear('Down', () => reader.key('Down'))].join(' | ');
     for (const name of ['banner', 'main landmark', 'content info']) {
@@ -68,7 +68,7 @@ export const steps = {
   },
   '5 product view': async (reader, expect) => {
     await reader.open(product);
-    await reader.key('Ctrl+Home');
+    await reader.hear('to the top', () => reader.key('Ctrl+Home'));
     const said = (await repeat(reader, 'Down', 'Down', 45, 350)).join(' | ');
     expect(/graphic/i.test(said), 'no image description was read');
     expect(/149/.test(said), 'the price was not read');
@@ -77,7 +77,7 @@ export const steps = {
     // Only the home page draws in 3D.
     await reader.open('/');
     expect(await reader.page.locator('main canvas').count() > 0, 'this machine drew no 3D scene, so the step proves nothing');
-    await reader.key('Ctrl+Home');
+    await reader.hear('to the top', () => reader.key('Ctrl+Home'));
     const said = (await repeat(reader, 'Down', 'Down', 30, 350)).join(' | ');
     expect(/render graphic|graphic .*render/i.test(said), 'the still image of the scene was not described');
     expect(!/canvas/i.test(said), 'the 3D canvas was announced');

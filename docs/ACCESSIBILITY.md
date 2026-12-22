@@ -34,31 +34,33 @@ The separate `@regenai/ui` design system (not used by the live application) buil
 
 ## Known limitations
 
-- No manual screen-reader testing yet (NVDA, JAWS, VoiceOver, TalkBack).
+- The screen-reader check is a script with the real NVDA on Windows and Chrome. Nobody who depends on a screen reader has tested the site, and JAWS, VoiceOver and TalkBack are untested.
 - No testing in Safari, Firefox or on low-end mobile devices.
 - The Shopify catalogue and cart scan runs only on a developer computer: CI has no store token and uses the fixture build.
 - Checkout is Shopify-hosted and will be assessed separately once integrated.
 - Interactive 3D content may be harder to use with some assistive technologies; equivalent product information is provided in text.
 
-## Screen-reader check (about 20 minutes)
+## Screen-reader check
 
-Use NVDA with Chrome or Firefox on the live site. Write down what was announced wherever it differs from the expected result, with the date and the versions used.
+`scripts/screen-reader` drives the live site by keyboard with the real NVDA screen reader and checks what it announces. After a release, start it on GitHub: Actions, "Screen-reader check", Run workflow. It keeps everything NVDA said as a download. It asks the live assistant one question.
 
-| Step | Do this | Expected |
+| Step | What it does | What must be announced |
 |---|---|---|
-| 1 | Open the home page, press Tab once, then Enter | "Skip to main content" is announced and the reading position moves to the main content |
-| 2 | Press H several times | Headings follow the page order, without a jump in level |
-| 3 | Press D several times | Header, main and footer are announced as landmarks |
-| 4 | Open Collections, then a product | The page title and the product name are announced after each page change |
-| 5 | On the product page, move through the 3D view | The still-image description is read; the 3D canvas is not announced |
-| 6 | Search for "roller", then for "zzz" | The number of results, or that there are none, is announced |
-| 7 | Complete the finder by keyboard only | Each question, its options and the chosen state are announced |
-| 8 | Open the assistant, ask a question and wait | The answer is announced without moving focus; Stop and Clear have names |
-| 9 | Open Help, Contact and Privacy | Links make sense when read as a list (NVDA+F7) |
+| 1 | Skip link on the home page | "Skip to main content", then the main content |
+| 2 | H, from heading to heading | Page order, no jump in level |
+| 3 | D, from landmark to landmark | Banner, main and footer |
+| 4 | Opens the collection, then a product | The heading of each new page |
+| 5, 5b | Reads the product page and the start of the home page | Name, price, image descriptions; not the 3D canvas |
+| 6 | Searches "roller", then "zzz" | The number of tools left |
+| 7 | Chooses in the finder | The choice, its state and the number of tools left |
+| 8 | Asks the assistant a question | The whole answer, without losing the place in the question field |
+| 9 | Help, Contact and Privacy | Every link by a name that makes sense alone |
+
+Result of 2026-12-22 (NVDA 2026.3, Chrome, live site): all steps pass. The first runs found four faults, now fixed and released: the chat lost the reader's place while waiting for an answer, the finder changed its list without a word, the number of search results was read as "1tool", and the speaker's name ran into the message. On a machine without a graphics card the 3D scene on the home page can delay speech by several seconds; pausing motion is offered in the header.
 
 ## Planned
 
-The screen-reader check above, Safari and Firefox checks, and contrast verification of every state.
+A test by a person who uses a screen reader every day, Safari and Firefox checks, and contrast verification of every state.
 
 ## Feedback
 
