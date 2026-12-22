@@ -13,7 +13,10 @@ from .config import content
 from .models import Recommendation, Rulebook, TicketInput
 from .store import Conflict, Store
 
-CLAIMED_ACTION = re.compile(content("guards.json")["claimed_action_pattern"])
+GUARDS = content("guards.json")
+CLAIMED_ACTION = re.compile(GUARDS["claimed_action_pattern"])
+OTHER_ACTION = re.compile(GUARDS["other_action_pattern"])
+MONEY = re.compile(GUARDS["money_pattern"])
 TYPOGRAPHIC = str.maketrans({"\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d": '"'})
 
 
@@ -55,6 +58,17 @@ def invalid_shape(raw: str, exc: ValueError) -> dict[str, Any]:
             "length": len(raw),
         }
     return {"kind": "not_json", "length": len(raw), "fenced": raw.strip().startswith("```")}
+
+
+def stated_cents(text: str) -> set[int]:
+    """Amounts of money written in a reply, as cents. 1,234.50 and 1.234,50 mean the same."""
+    found = set()
+    for match in MONEY.finditer(text):
+        whole, _, cents = (match[1] or match[2]).replace(",", ".").rpartition(".")
+        if not whole or len(cents) == 3:
+            whole, cents = whole + cents, "0"
+        found.add(int(whole.replace(".", "")) * 100 + int(cents.ljust(2, "0")[:2]))
+    return found
 
 
 class Workflow:
@@ -238,6 +252,14 @@ class Workflow:
                 # false when sent, so it goes to a person. (A refund's reply is sent after the
                 # refund succeeds, so the same words are true there.)
                 valid, why = False, "Reply text claims an action that has not happened"
+            if valid and order and recommendation.action == "refund":
+                text = plain(recommendation.reply)
+                refund = recommendation.amount_cents
+                stated = stated_cents(text)
+                if stated and (refund not in stated or stated - {refund, order["total_cents"]}):
+                    valid, why = False, "Reply text states an amount that is not the refund"
+                elif OTHER_ACTION.search(text):
+                    valid, why = False, "Reply text claims an action other than the refund"
             if (
                 not valid
                 or recommendation.confidence < rules["confidence_threshold"]

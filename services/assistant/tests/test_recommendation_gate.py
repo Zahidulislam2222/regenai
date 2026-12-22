@@ -7,7 +7,7 @@ import pytest
 from evaluation import require
 from fastapi.testclient import TestClient
 
-from regenai_assistant.workflow import unfenced
+from regenai_assistant.workflow import stated_cents, unfenced
 
 TICKET = {
     "subject": "Question about my order",
@@ -169,3 +169,46 @@ def test_neutral_replies_are_not_flagged(session: TestClient, monkeypatch) -> No
         answer["reply"] = reply
         scripted(monkeypatch, session, json.dumps(answer))
         require(recommend(session, TICKET).json()["state"] == "awaiting_approval", reply)
+
+
+@pytest.mark.parametrize(
+    ("reply", "allowed"),
+    [
+        ("We have refunded $45.00 for the damaged roller.", True),
+        ("Your refund of $45 is on its way to your original payment method.", True),
+        ("We refunded 45,00 USD of your $89.00 order.", True),
+        ("Your refund has been issued. It can take 5 to 10 days.", True),
+        ("We have refunded $89.00.", False),
+        ("We have refunded $4,500.00.", False),
+        ("Hemos reembolsado 54 USD.", False),
+        ("We refunded $45.00 and added a $20 thank-you.", False),
+        ("We refunded $45.00 and cancelled your order.", False),
+        ("We've sent you a replacement and refunded $45.00.", False),
+        ("We refunded $45.00. Your store credit has been issued too.", False),
+    ],
+)
+def test_refund_reply_states_only_the_approved_refund(
+    session: TestClient, monkeypatch, reply: str, allowed: bool
+) -> None:
+    answer = json.loads(model("refund", 4500))
+    answer["reply"] = reply
+    scripted(monkeypatch, session, json.dumps(answer))
+    response = session.post("/assistant/api/tickets/demo-ticket-1/recommend", json={"use_ai": True})
+    body = response.json()
+    require(body["state"] == ("awaiting_approval" if allowed else "handoff"), str(body))
+    require(body["recommendation"]["amount_cents"] == (4500 if allowed else 0), str(body))
+
+
+@pytest.mark.parametrize(
+    ("text", "cents"),
+    [
+        ("$1,234.50", {123450}),
+        ("1.234,50 €", {123450}),
+        ("$1,234", {123400}),
+        ("USD 45", {4500}),
+        ("45.5 dollars", {4550}),
+        ("order #1001 in 30 days", set()),
+    ],
+)
+def test_amounts_are_read_in_common_formats(text: str, cents: set[int]) -> None:
+    require(stated_cents(text) == cents, str(stated_cents(text)))

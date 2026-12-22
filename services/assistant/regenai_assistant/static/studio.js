@@ -26,6 +26,7 @@ async function api(path, method = 'GET', data) {
   return result;
 }
 async function busy(button, action) {
+  $('#toast').hidden = true; // A notice about the last action must not sit beside the next result.
   button.disabled = true;
   button.setAttribute('aria-busy', 'true');
   try {await action();} catch (error) {notify(error.message, true);} finally {button.disabled = false; button.removeAttribute('aria-busy');}

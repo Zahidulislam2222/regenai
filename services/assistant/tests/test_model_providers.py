@@ -200,6 +200,7 @@ def test_malformed_success_is_an_honest_outage(session, providers, body) -> None
 def test_gateway_timeout_is_uncertain(session, providers, status) -> None:
     providers.status, providers.reply = status, {}
     require(chat(session).status_code == 503)
+    require(failures(session)[0]["detail"]["status"] == status)
     require(not providers.second and spend_rows(session) == ["uncertain"])
 
 
@@ -215,6 +216,40 @@ def test_reported_cost_without_an_answer_is_settled(session, providers) -> None:
     session.app.state.ai.settings.anthropic_api_key = SecretStr("")
     providers.second_body = {"choices": [], "usage": {"cost": 0.003}}
     require(chat(session).status_code == 503 and spent(session) == Decimal("0.003"))
+    require(failures(session)[0]["detail"]["provider"] == "openrouter")
+
+
+def test_empty_success_is_audited_and_not_asked_elsewhere(session, providers) -> None:
+    providers.reply = message("")
+    require(chat(session).status_code == 503 and not providers.second)
+    require(failures(session)[0]["detail"]["status"] == 200)
+
+
+@pytest.mark.parametrize("cost", [0, -1, "NaN", "Infinity"])
+def test_an_implausible_cost_keeps_the_reservation(session, providers, cost) -> None:
+    session.app.state.ai.settings.anthropic_api_key = SecretStr("")
+    choice = {"message": {"content": SECOND}, "finish_reason": "stop"}
+    providers.second_body = {"choices": [choice], "usage": {"cost": cost}}
+    require(chat(session).json()["answer"] == SECOND)
+    require(spend_rows(session) == ["uncertain"] and spent(session) > 0)
+    require(chat(session).status_code == 200, "The ledger must stay readable")
+
+
+def test_zero_tokens_are_not_a_free_answer(session, providers) -> None:
+    providers.reply = {**message(""), "usage": {"input_tokens": 0, "output_tokens": 0}}
+    chat(session)
+    require(spend_rows(session) == ["uncertain"] and spent(session) > 0)
+
+
+def test_full_owner_storage_does_not_stop_the_fallback(session, providers) -> None:
+    store = session.app.state.store
+    session.get("/assistant/api/workspace")
+    with store.db() as db:
+        held = db.execute("SELECT COUNT(*) FROM records WHERE scope='merchant'").fetchone()[0]
+    for number in range(max(store.settings.max_records_per_workspace - held, 0)):
+        store.audit("merchant", "filler", {"n": number})
+    providers.status, providers.reply = 401, {}
+    require(chat(session).json()["answer"] == SECOND)
 
 
 def test_ambient_headers_stop_startup(settings: Settings, monkeypatch) -> None:
@@ -242,7 +277,11 @@ def test_both_providers_failing_is_an_outage(session, providers) -> None:
     providers.status, providers.reply, providers.second_status = 500, {}, 500
     require(chat(session).status_code == 503)
     require(len(providers.primary) == 1 and len(providers.second) == 1)
-    require(len(failures(session)) == 2 and spend_rows(session) == ["uncertain"])
+    chat(session)
+    kinds = failures(session)
+    # One record per kind, however often it happens: visitors must not fill the owner's storage.
+    require([item["detail"]["count"] for item in kinds] == [2, 2], str(kinds))
+    require(set(spend_rows(session)) == {"uncertain"})
 
 
 def test_primary_refusal_is_final(session, providers) -> None:

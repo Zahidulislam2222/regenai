@@ -3,12 +3,16 @@
 import asyncio
 import base64
 import json
+import logging
+import sqlite3
 import time
 from decimal import Decimal
 
 from .config import Settings, content
 from .providers import FAILED, Call, NotServed, ProviderUnavailable, Reply, configured
-from .store import Store
+from .store import BudgetExceeded, Store
+
+logger = logging.getLogger(__name__)
 
 
 class ModelRefused(ValueError):
@@ -93,6 +97,26 @@ class AI:
         self.store.audit(scope, "ai_response", {"purpose": purpose, "cost_usd": cost})
         return reply.text
 
+    def record_failure(self, purpose: str, provider: str, status: int | None) -> None:
+        """Tell the owner, never the visitor, and never at the cost of the answer.
+
+        One record per kind of failure: visitors cause these, so a growing list could fill the
+        owner's storage and block approvals.
+        """
+        key = f"provider-{provider}-{purpose}-{status or 'none'}"
+        try:
+            previous = self.store.get("merchant", "audit", key) or {}
+            detail = {
+                "purpose": purpose,
+                "provider": provider,
+                "status": status,
+                "count": previous.get("detail", {}).get("count", 0) + 1,
+            }
+            entry = {"event": "ai_provider_failed", "detail": detail, "time": time.time()}
+            self.store.put("merchant", "audit", key, entry)
+        except (BudgetExceeded, sqlite3.Error):
+            logger.warning("provider failure could not be recorded")
+
     async def ask(
         self,
         purpose: str,
@@ -110,15 +134,13 @@ class AI:
             try:
                 # The clients time each network step; this bounds the whole request.
                 async with asyncio.timeout(remaining):
-                    return await provider(self.settings, call)
+                    reply = await provider(self.settings, call)
+                if not reply.refused and not reply.text.strip():
+                    self.record_failure(purpose, name, 200)
+                return reply
             except (ProviderUnavailable, TimeoutError) as exc:
-                status = exc.status if isinstance(exc, NotServed) else None
-                # Visitors can read their own audit trail; provider trouble is the owner's business.
-                self.store.audit(
-                    "merchant",
-                    "ai_provider_failed",
-                    {"purpose": purpose, "provider": name, "status": status},
-                )
+                status = exc.status if isinstance(exc, ProviderUnavailable) else None
+                self.record_failure(purpose, name, status)
                 last = position == len(chain) - 1
                 left = deadline - time.monotonic()
                 if isinstance(exc, TimeoutError):

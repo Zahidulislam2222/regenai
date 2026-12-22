@@ -17,15 +17,13 @@ for name in ("anthropic", "httpx2"):
 
 
 class ProviderUnavailable(Exception):
-    pass
+    def __init__(self, message: str, status: int | None = None):
+        super().__init__(message)
+        self.status = status
 
 
 class NotServed(ProviderUnavailable):
     """The provider certainly produced no answer, so another provider may be asked."""
-
-    def __init__(self, message: str, status: int | None = None):
-        super().__init__(message)
-        self.status = status
 
 
 @dataclass(frozen=True)
@@ -56,7 +54,7 @@ UNCERTAIN_STATUSES = {408, 504, 524}
 
 def failure(status: int) -> ProviderUnavailable:
     if status in UNCERTAIN_STATUSES:
-        return ProviderUnavailable(FAILED)
+        return ProviderUnavailable(FAILED, status)
     return NotServed(ATTENTION if status in {401, 402, 403, 429} else FAILED, status)
 
 
@@ -65,6 +63,11 @@ def token_cost(settings: Settings, input_tokens: int, output_tokens: int) -> Dec
         Decimal(input_tokens) * settings.input_price_per_million
         + Decimal(output_tokens) * settings.output_price_per_million
     ) / Decimal(1000000)
+
+
+def billed(cost: Decimal) -> Decimal | None:
+    """A cost the ledger can trust. Zero, negative or unreadable figures keep the reservation."""
+    return cost if cost.is_finite() and cost > 0 else None
 
 
 async def ask_anthropic(settings: Settings, call: Call) -> Reply:
@@ -140,7 +143,7 @@ def anthropic_reply(settings: Settings, call: Call, message: Any) -> Reply:
         call.schema and message.stop_reason != "end_turn"
     ):
         text = ""
-    return Reply(text, message.stop_reason == "refusal", cost)
+    return Reply(text, message.stop_reason == "refusal", billed(cost))
 
 
 async def ask_openrouter(settings: Settings, call: Call) -> Reply:
@@ -187,9 +190,9 @@ async def ask_openrouter(settings: Settings, call: Call) -> Reply:
         usage = result.get("usage", {})
         cost = None
         if usage.get("cost") is not None:
-            cost = Decimal(str(usage["cost"]))
+            cost = billed(Decimal(str(usage["cost"])))
         elif "prompt_tokens" in usage and "completion_tokens" in usage:
-            cost = token_cost(settings, usage["prompt_tokens"], usage["completion_tokens"])
+            cost = billed(token_cost(settings, usage["prompt_tokens"], usage["completion_tokens"]))
         # A reported cost is kept even when the reply holds no usable answer.
         choice = (result.get("choices") or [{}])[0]
         reply = choice.get("message") or {}
