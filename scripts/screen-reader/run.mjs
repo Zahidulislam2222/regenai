@@ -65,13 +65,18 @@ const reader = {
 let failed = 0;
 const nvda = spawn(join(nvdaFolder, 'nvda.exe'), ['-l', '12', '-f', log, '-c', config, '--disable-addons'], {stdio: 'ignore'});
 await sleep(8000);
-const browser = await chromium.launch({headless: false, args: ['--force-renderer-accessibility', '--start-maximized']});
+let browser;
+/** Every step gets its own browser, so a crash or a leftover state stays in one step. */
+async function freshPage() {
+  await browser?.close();
+  browser = await chromium.launch({headless: false, args: ['--force-renderer-accessibility', '--start-maximized']});
+  reader.page = await (await browser.newContext({viewport: null})).newPage();
+}
+
 try {
-  const page = await (await browser.newContext({viewport: null})).newPage();
-  reader.page = page;
   reader.open = async (path) => {
-    await page.goto(origin + path, {waitUntil: 'load'});
-    await page.bringToFront();
+    await reader.page.goto(origin + path, {waitUntil: 'load'});
+    await reader.page.bringToFront();
     if (await ask('raise') !== 'front') throw new Error('The test browser could not be brought to the front');
     await sleep(3000);
   };
@@ -80,6 +85,7 @@ try {
     console.log(name);
     const problems = [];
     try {
+      await freshPage();
       let timer;
       const limit = new Promise((_, stop) => {
         timer = setTimeout(() => {
@@ -99,7 +105,7 @@ try {
     if (stuck) break;
   }
 } finally {
-  await browser.close();
+  await browser?.close();
   spawn(join(nvdaFolder, 'nvda.exe'), ['-q'], {stdio: 'ignore'});
   helper.kill();
   writeFileSync(join(output, 'report.json'), JSON.stringify(report, null, 1));

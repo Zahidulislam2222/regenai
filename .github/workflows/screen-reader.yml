@@ -1,13 +1,13 @@
 name: Screen-reader check
 
 # Reads the live site with the real NVDA screen reader on a GitHub Windows machine.
-# It asks the live assistant one question, so it runs by hand or when this check itself changes.
+# It reads the released site, not a pull request, and asks the live assistant one question, which
+# can cost a small model call. So it runs only by hand, after a release.
 on:
   workflow_dispatch:
-  pull_request:
-    paths:
-      - 'scripts/screen-reader/**'
-      - '.github/workflows/screen-reader.yml'
+
+concurrency:
+  group: screen-reader
 
 permissions:
   contents: read
@@ -19,7 +19,6 @@ env:
 
 jobs:
   nvda:
-    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: windows-2025
     timeout-minutes: 15
     strategy:
@@ -27,7 +26,7 @@ jobs:
       matrix:
         include:
           - {part: a, steps: '1 2 3'}
-          - {part: b, steps: '4 5 6'}
+          - {part: b, steps: '4 5 5b 6'}
           - {part: c, steps: '7 8 9'}
     steps:
       - uses: actions/checkout@v6

@@ -13,6 +13,9 @@ async function repeat(reader, name, key, times, wait = 700) {
 /** NVDA follows the focus with a delay; keys sent earlier would act on the old position. */
 const settle = 2000;
 
+/** Compare words only: NVDA's log and the page differ in spaces, quotes and line breaks. */
+const plain = (text) => text.toLowerCase().replace(/\\n/g, ' ').replace(/[^a-z0-9]/g, '');
+
 const focusAndPress = async (reader, locator, key) => {
   await locator.first().focus();
   await reader.sleep(settle);
@@ -65,8 +68,16 @@ export const steps = {
     await reader.key('Ctrl+Home');
     const said = (await repeat(reader, 'Down', 'Down', 45, 350)).join(' | ');
     expect(/graphic/i.test(said), 'no image description was read');
-    expect(!/canvas/i.test(said), 'the 3D canvas was announced');
     expect(/149/.test(said), 'the price was not read');
+  },
+  '5b 3D scene': async (reader, expect) => {
+    // Only the home page draws in 3D.
+    await reader.open('/');
+    expect(await reader.page.locator('main canvas').count() > 0, 'this machine drew no 3D scene, so the step proves nothing');
+    await reader.key('Ctrl+Home');
+    const said = (await repeat(reader, 'Down', 'Down', 30, 350)).join(' | ');
+    expect(/render graphic|graphic .*render/i.test(said), 'the still image of the scene was not described');
+    expect(!/canvas/i.test(said), 'the 3D canvas was announced');
   },
   '6 search': async (reader, expect) => {
     await reader.open('/search');
@@ -102,7 +113,8 @@ export const steps = {
     await reader.sleep(settle);
     await reader.type('can i order now');
     const answered = await reader.hear('send a question', () => reader.key('Enter'), 15000);
-    expect(/not open|cannot|closed|no ordering|isn.t|not (yet )?available|can.t/i.test(answered), 'the answer was not announced');
+    const answer = await reader.page.locator('.support-message.assistant p').last().textContent();
+    expect(answer && plain(answered).includes(plain(answer).slice(0, 60)), 'the answer was not announced');
     const focus = await reader.page.evaluate(() => document.activeElement?.id || document.activeElement?.tagName);
     expect(focus === 'support-message', `focus did not stay in the question field but is on ${focus}`);
     const controls = (await repeat(reader, 'Shift+Tab', 'Shift+Tab', 2, 1500)).join(' | ');
@@ -115,10 +127,12 @@ export const steps = {
       await reader.open(path);
       const links = await reader.page.locator('main a').evaluateAll((all) =>
         all.map((link) => (link.getAttribute('aria-label') || link.textContent).trim()));
+      expect(links.length > 0, `${path}: the page content has no link`);
       expect(links.every((text) => text && !/^(here|click here|more|read more|link)$/i.test(text)), `${path}: unclear link text`);
-      await reader.page.locator('main').first().evaluate((main) => { main.tabIndex = -1; main.focus(); });
-      const said = (await repeat(reader, `${path} K`, 'K', 4)).join(' | ');
-      expect(/link/i.test(said), `${path}: links were not announced`);
+      await reader.page.locator('#main-content').focus();
+      await reader.sleep(settle);
+      const said = plain((await repeat(reader, `${path} K`, 'K', links.length)).join(' | '));
+      for (const text of links) expect(said.includes(plain(text)), `${path}: link "${text}" was not announced`);
     }
   },
 };

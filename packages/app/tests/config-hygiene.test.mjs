@@ -94,6 +94,7 @@ test('Shopify delivers webhooks to routes that exist', () => {
   // A relative uri is appended to application_url with its path: a delivery then ends in a 404.
   const configs = ['../shopify.app.example.toml', '../shopify.app.toml']
     .filter((path) => existsSync(new URL(path, import.meta.url)));
+  const registered = file('../app/routes.ts');
   for (const path of configs) {
     const config = file(path);
     const origin = new URL(config.match(/^application_url = "(.+)"$/m)[1]).origin;
@@ -103,8 +104,10 @@ test('Shopify delivers webhooks to routes that exist', () => {
       assert.match(uri, /^https:\/\//, `${path}: ${uri} must be a full address`);
       const url = new URL(uri);
       assert.equal(url.origin, origin, path);
-      const route = url.pathname.slice(1).replaceAll('/', '.');
-      assert.ok(existsSync(new URL(`../app/routes/${route}.ts`, import.meta.url)), `${path}: no route for ${uri}`);
+      const route = url.pathname.slice(1);
+      const module = `routes/${route.replaceAll('/', '.')}.ts`;
+      assert.ok(existsSync(new URL(`../app/${module}`, import.meta.url)), `${path}: no file for ${uri}`);
+      assert.ok(registered.includes(`route('${route}', '${module}')`), `${path}: ${uri} is not registered`);
     }
   }
 });

@@ -132,9 +132,19 @@ describe('storefront support assistant', () => {
     expect(field).toHaveFocus();
     expect(screen.getByRole('button', {name: ui.assistant_send})).toHaveAttribute('aria-disabled', 'true');
     fireEvent.submit(form);
+    fireEvent.click(screen.getByRole('button', {name: ui.assistant_send}));
     expect(fetch).toHaveBeenCalledTimes(4);
     answer({ok: true, json: async () => ({answer: 'Ordering is not open yet.'})});
     await screen.findByText('Ordering is not open yet.');
     expect(field).toHaveFocus();
+    expect(field).toHaveValue('');
+    expect(field).not.toHaveAttribute('readonly');
+    // A failed request keeps the text, so nobody has to type it again.
+    fetch.mockResolvedValueOnce({ok: false});
+    fireEvent.change(field, {target: {value: 'And when?'}});
+    fireEvent.submit(form);
+    await screen.findByRole('alert');
+    expect(field).toHaveValue('And when?');
+    expect(field).not.toHaveAttribute('readonly');
   });
 });
