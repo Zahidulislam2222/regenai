@@ -79,7 +79,7 @@
     }
   ],
   "reply_templates": {
-    "refund": "Thanks for letting us know. We verified the order and recommend a refund under the Store policy. The owner will review it before any action.",
+    "refund": "We are sorry about the problem with order #{order}. We have refunded {amount} to the original payment method. Your bank or card provider decides when it appears. Reply to this message if you still need help.",
     "handoff": "Thanks for reaching out. This needs a team member's review. We have prepared the ticket context for the owner; no external message or financial action has been taken.",
     "reply": "Thanks for your message. We have reviewed the available order and policy details. The owner will confirm the next step."
   }

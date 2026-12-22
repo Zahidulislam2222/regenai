@@ -171,32 +171,74 @@ def test_neutral_replies_are_not_flagged(session: TestClient, monkeypatch) -> No
         require(recommend(session, TICKET).json()["state"] == "awaiting_approval", reply)
 
 
-@pytest.mark.parametrize(
-    ("reply", "allowed"),
-    [
-        ("We have refunded $45.00 for the damaged roller.", True),
-        ("Your refund of $45 is on its way to your original payment method.", True),
-        ("We refunded 45,00 USD of your $89.00 order.", True),
-        ("Your refund has been issued. It can take 5 to 10 days.", True),
-        ("We have refunded $89.00.", False),
-        ("We have refunded $4,500.00.", False),
-        ("Hemos reembolsado 54 USD.", False),
-        ("We refunded $45.00 and added a $20 thank-you.", False),
-        ("We refunded $45.00 and cancelled your order.", False),
-        ("We've sent you a replacement and refunded $45.00.", False),
-        ("We refunded $45.00. Your store credit has been issued too.", False),
-    ],
+KEPT = (
+    "I'm sorry your roller arrived damaged. We have refunded $45.00.",
+    "Your refund of $45 is on its way to your original payment method.",
+    "We refunded 45,00 USD of your $89.00 order.",
+    "Your refund has been issued. It can take 5 to 10 days.",
+    "We refunded US$45.00 of your US$89.00 order.",
+    "The refund of 45 dollars covers the damaged roller.",
+    "Lamentamos el problema. Hemos reembolsado 45,00 USD.",
 )
-def test_refund_reply_states_only_the_approved_refund(
-    session: TestClient, monkeypatch, reply: str, allowed: bool
+REPLACED = (
+    "We have refunded $89.00.",
+    "We have refunded $4,500.00.",
+    "Hemos reembolsado 54 USD.",
+    "We refunded 90 CAD.",
+    "We refunded CA$90.",
+    "We refunded 90 bucks.",
+    "We refunded forty dollars.",
+    "We have issued a full refund.",
+    "Your order has been refunded in full.",
+    "We refunded your entire order.",
+    "We refunded $45.00 twice.",
+    "We refunded $45.00 and added a $20 thank-you.",
+    "We refunded $45.00 and cancelled your order.",
+    "Your subscription has been cancelled. We refunded $45.00.",
+    "We've sent you a replacement and refunded $45.00.",
+    "We refunded $45.00. A replacement is on its way.",
+    "We refunded $45.00 and will ship you a new roller.",
+    "We sent out another roller. We refunded $45.00.",
+    "We've issued a store credit and refunded $45.00.",
+    "We refunded $45.00 and gave you a gift card.",
+    "We refunded $45.00. I have credited your account too.",
+    "We've added a 20% discount to your account. We refunded $45.00.",
+)
+
+
+@pytest.mark.parametrize("reply", KEPT + REPLACED)
+def test_a_refund_reply_describes_only_the_approved_refund(
+    session: TestClient, monkeypatch, reply: str
 ) -> None:
     answer = json.loads(model("refund", 4500))
     answer["reply"] = reply
     scripted(monkeypatch, session, json.dumps(answer))
     response = session.post("/assistant/api/tickets/demo-ticket-1/recommend", json={"use_ai": True})
     body = response.json()
-    require(body["state"] == ("awaiting_approval" if allowed else "handoff"), str(body))
-    require(body["recommendation"]["amount_cents"] == (4500 if allowed else 0), str(body))
+    # Either way the refund itself still waits for the owner, with the approved amount.
+    require(body["state"] == "awaiting_approval", str(body))
+    require(body["recommendation"]["amount_cents"] == 4500, str(body))
+    sent = body["recommendation"]["reply"]
+    audit = session.get("/assistant/api/workspace").json()["audit"]
+    replaced = [e for e in audit if e["event"] == "refund_reply_replaced"]
+    if reply in KEPT:
+        require(sent == reply and not replaced, sent)
+    else:
+        require("refunded 45.00 USD" in sent and "#1001" in sent and len(replaced) == 1, sent)
+
+
+def test_a_full_refund_may_be_called_full(session: TestClient, monkeypatch) -> None:
+    answer = json.loads(model("refund", 8900))
+    answer["reply"] = "We have refunded $89.00, the full amount of your order."
+    scripted(monkeypatch, session, json.dumps(answer))
+    response = session.post("/assistant/api/tickets/demo-ticket-1/recommend", json={"use_ai": True})
+    require(response.json()["recommendation"]["reply"] == answer["reply"], response.text)
+
+
+def test_the_policy_refund_reply_is_true_when_it_is_sent(session: TestClient) -> None:
+    response = session.post("/assistant/api/tickets/demo-ticket-1/recommend", json={})
+    reply = response.json()["recommendation"]["reply"]
+    require("refunded 89.00 USD" in reply and "recommend" not in reply, reply)
 
 
 @pytest.mark.parametrize(
