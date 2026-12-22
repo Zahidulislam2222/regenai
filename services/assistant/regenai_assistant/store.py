@@ -25,6 +25,56 @@ class BudgetExceeded(Exception):
     pass
 
 
+class SchemaTooNew(Exception):
+    pass
+
+
+# What a visitor's "delete conversation" removes, here and again after a restore.
+ERASED_KINDS = ("message", "memory", "web_context")
+
+# Each entry moves the schema one version forward. Never edit a released entry; add another.
+MIGRATIONS = (
+    """
+    CREATE TABLE IF NOT EXISTS records (
+        scope TEXT NOT NULL, kind TEXT NOT NULL, id TEXT NOT NULL,
+        data BLOB NOT NULL, version INTEGER NOT NULL, updated REAL NOT NULL,
+        PRIMARY KEY(scope,kind,id));
+    CREATE TABLE IF NOT EXISTS sessions (
+        digest TEXT PRIMARY KEY, scope TEXT NOT NULL, role TEXT NOT NULL,
+        expires REAL NOT NULL, turns INTEGER NOT NULL DEFAULT 0);
+    CREATE TABLE IF NOT EXISTS jobs (
+        id TEXT PRIMARY KEY, scope TEXT NOT NULL, kind TEXT NOT NULL,
+        state TEXT NOT NULL, due REAL NOT NULL, attempts INTEGER NOT NULL,
+        lease REAL NOT NULL DEFAULT 0, error TEXT NOT NULL DEFAULT '',
+        interval_seconds INTEGER NOT NULL DEFAULT 0);
+    CREATE TABLE IF NOT EXISTS spend (
+        id TEXT PRIMARY KEY, day TEXT NOT NULL, reserved TEXT NOT NULL,
+        actual TEXT, state TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS rates (
+        key TEXT PRIMARY KEY, count INTEGER NOT NULL, until REAL NOT NULL);
+    CREATE TABLE IF NOT EXISTS action_locks (
+        order_id TEXT PRIMARY KEY, ticket_id TEXT NOT NULL);
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS erasures (
+        scope TEXT PRIMARY KEY, erased REAL NOT NULL);
+    """,
+)
+
+
+def migrate(db: sqlite3.Connection) -> None:
+    """Bring a database to the current schema, or refuse one written by a newer release.
+
+    Databases from before versions were recorded hold version 0 and the tables of version 1.
+    """
+    found = db.execute("PRAGMA user_version").fetchone()[0]
+    if found > len(MIGRATIONS):
+        raise SchemaTooNew(f"Database version {found} is newer than this release supports")
+    for version, script in enumerate(MIGRATIONS[found:], found + 1):
+        # One transaction per step, so an interrupted upgrade leaves the previous version.
+        db.executescript(f"BEGIN IMMEDIATE;{script}PRAGMA user_version={version};COMMIT;")
+
+
 class Store:
     def __init__(self, settings: Settings):
         self.settings = settings
@@ -32,28 +82,8 @@ class Store:
         self.cipher = Fernet(settings.encryption_key.get_secret_value().encode())
         settings.database_path.parent.mkdir(parents=True, exist_ok=True)
         with self.db() as db:
-            db.executescript("""
-                PRAGMA journal_mode=WAL;
-                CREATE TABLE IF NOT EXISTS records (
-                    scope TEXT NOT NULL, kind TEXT NOT NULL, id TEXT NOT NULL,
-                    data BLOB NOT NULL, version INTEGER NOT NULL, updated REAL NOT NULL,
-                    PRIMARY KEY(scope,kind,id));
-                CREATE TABLE IF NOT EXISTS sessions (
-                    digest TEXT PRIMARY KEY, scope TEXT NOT NULL, role TEXT NOT NULL,
-                    expires REAL NOT NULL, turns INTEGER NOT NULL DEFAULT 0);
-                CREATE TABLE IF NOT EXISTS jobs (
-                    id TEXT PRIMARY KEY, scope TEXT NOT NULL, kind TEXT NOT NULL,
-                    state TEXT NOT NULL, due REAL NOT NULL, attempts INTEGER NOT NULL,
-                    lease REAL NOT NULL DEFAULT 0, error TEXT NOT NULL DEFAULT '',
-                    interval_seconds INTEGER NOT NULL DEFAULT 0);
-                CREATE TABLE IF NOT EXISTS spend (
-                    id TEXT PRIMARY KEY, day TEXT NOT NULL, reserved TEXT NOT NULL,
-                    actual TEXT, state TEXT NOT NULL);
-                CREATE TABLE IF NOT EXISTS rates (
-                    key TEXT PRIMARY KEY, count INTEGER NOT NULL, until REAL NOT NULL);
-                CREATE TABLE IF NOT EXISTS action_locks (
-                    order_id TEXT PRIMARY KEY, ticket_id TEXT NOT NULL);
-            """)
+            db.execute("PRAGMA journal_mode=WAL")
+            migrate(db)
 
     @contextmanager
     def db(self) -> Iterator[sqlite3.Connection]:
@@ -396,9 +426,14 @@ class Store:
 
     def erase(self, scope: str) -> None:
         with self.db() as db:
+            db.executemany(
+                "DELETE FROM records WHERE scope=? AND kind=?",
+                [(scope, kind) for kind in ERASED_KINDS],
+            )
             db.execute(
-                "DELETE FROM records WHERE scope=? AND kind IN ('message','memory','web_context')",
-                (scope,),
+                "INSERT INTO erasures VALUES (?,?) ON CONFLICT(scope) DO UPDATE "
+                "SET erased=excluded.erased",
+                (scope, time.time()),
             )
         self.audit(scope, "conversation_erased", {})
 
@@ -408,3 +443,5 @@ class Store:
             db.execute("DELETE FROM records WHERE updated < ? AND scope != 'merchant'", (cutoff,))
             db.execute("DELETE FROM sessions WHERE expires < ?", (time.time(),))
             db.execute("DELETE FROM jobs WHERE due < ? AND scope != 'merchant'", (cutoff,))
+            # By then no kept copy can still hold what was erased.
+            db.execute("DELETE FROM erasures WHERE erased < ?", (cutoff,))

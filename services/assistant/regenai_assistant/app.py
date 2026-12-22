@@ -4,7 +4,9 @@ import asyncio
 import contextlib
 import hashlib
 import json
+import logging
 import secrets
+import sqlite3
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
@@ -39,6 +41,8 @@ from .store import BudgetExceeded, Conflict, Store
 from .web import fetch_web
 from .worker import worker_loop
 from .workflow import Workflow
+
+logger = logging.getLogger(__name__)
 
 
 class RulebookUpdate(StrictModel):
@@ -101,6 +105,11 @@ def create_app(settings: Settings | None = None, run_worker: bool = True) -> Fas
     base = settings.base_path
     cookie = "regenai_assistant_session"
 
+    def storage_unavailable() -> JSONResponse:
+        # Locked or full. Every change is one transaction, so nothing is half saved.
+        logger.error("database unavailable")
+        return JSONResponse({"detail": store.public_errors["storage"]}, status_code=503)
+
     @app.middleware("http")
     async def boundaries(
         request: Request, call_next: Callable[[Request], Awaitable[Response]]
@@ -123,20 +132,21 @@ def create_app(settings: Settings | None = None, run_worker: bool = True) -> Fas
                 base + "/api/session",
                 base + "/api/login",
             }:
-                principal = (
-                    {"scope": "merchant"}
-                    if valid_operator
-                    else store.authenticate(request.cookies.get(cookie, ""))
-                )
-                if principal:
-                    try:
+                try:
+                    principal = (
+                        {"scope": "merchant"}
+                        if valid_operator
+                        else store.authenticate(request.cookies.get(cookie, ""))
+                    )
+                    if principal:
                         store.rate(
                             "mutations:" + principal["scope"], *settings.rate_limits["mutations"]
                         )
-                    except BudgetExceeded:
-                        return JSONResponse(
-                            {"detail": "Mutation rate limit reached"}, status_code=429
-                        )
+                except BudgetExceeded:
+                    return JSONResponse({"detail": "Mutation rate limit reached"}, status_code=429)
+                except sqlite3.OperationalError:
+                    # Exception handlers do not cover middleware.
+                    return storage_unavailable()
             chunks = []
             length = 0
             async for chunk in request.stream():
@@ -218,6 +228,10 @@ def create_app(settings: Settings | None = None, run_worker: bool = True) -> Fas
     async def ai_error(_: Request, error: ProviderUnavailable) -> JSONResponse:
         return JSONResponse({"detail": str(error)}, status_code=503)
 
+    @app.exception_handler(sqlite3.OperationalError)
+    async def storage_error(_: Request, __: sqlite3.OperationalError) -> JSONResponse:
+        return storage_unavailable()
+
     @app.exception_handler(httpx.HTTPError)
     async def network_error(_: Request, __: httpx.HTTPError) -> JSONResponse:
         return JSONResponse({"detail": "External service request failed"}, status_code=503)
@@ -241,9 +255,14 @@ def create_app(settings: Settings | None = None, run_worker: bool = True) -> Fas
         )
         if run_worker and not worker_ok:
             response.status_code = 503
+        copied = store.get("system", "health", "backup")
+        backup_ok = bool(
+            copied and time.time() - copied["time"] < 2 * settings.backup_interval_seconds
+        )
         return {
             "status": "ok" if worker_ok or not run_worker else "not_ready",
             "worker": "running" if worker_ok else "starting",
+            "backup": "current" if backup_ok else "overdue",
             "version": settings.app_version,
         }
 

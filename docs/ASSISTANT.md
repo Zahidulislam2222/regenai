@@ -59,6 +59,15 @@ All `ASSISTANT_*` runtime variables are represented in the typed settings layer 
 
 The private project recovery file contains actual secrets; it is ignored by Git. The dossier and checkpoint index retain verified decisions and evidence. Save encryption keys separately from encrypted data backups: losing the key makes records unreadable. Use SQLite's backup API for a consistent snapshot of the WAL database. A restored budget ledger preserves prior usage and uncertain reservations. Do not reset it to bypass a cap.
 
+The database carries a schema version. A new release upgrades it one step at a time at start and refuses a database written by a newer release. The background worker writes an encrypted, integrity-checked copy beside the database every 15 minutes and keeps 24 hours of them; `/health` reports `backup: overdue` when the last good copy is older than two intervals. Copies on the same host do not survive losing that host, so an operator also pulls them to another machine.
+
+```text
+python -m regenai_assistant.backup create DIRECTORY
+python -m regenai_assistant.backup restore FILE TARGET [--erasures-from DATABASE]
+```
+
+A restore writes to a new path, needs the same encryption key, repeats conversation erasures, drops expired visitor data and signs everyone out. Erasures made after the copy are repeated only when the damaged database can still be read (`--erasures-from`). Before live actions or AI are turned on again, compare tickets, refunds and AI spending with Shopify and the AI provider: anything after the copy is missing.
+
 Public workspaces retain data for the configured retention period and cookie duration. Erase conversation deletes messages, saved preferences and retrieved chat context; ticket audit/history remain for accountability. Merchant operational records persist until the owner performs a documented retention/export process. Sensitive SQLite record payloads are encrypted; structural metadata such as record categories, scope IDs and timestamps remains unencrypted. Full-disk and independently encrypted backup storage have not been verified. This is an isolated single-merchant deployment, not a multi-client SaaS: provision a separate deployment, encryption key, owner password and database for each client.
 
 ## Evaluation set

@@ -21,6 +21,8 @@
   "ai_connect_timeout_seconds": 5,
   "ai_fallback_min_seconds": 8,
   "sqlite_timeout_seconds": 10,
+  "backup_interval_seconds": 900,
+  "backup_keep": 96,
   "rate_limits": {
     "session": [
       20,
