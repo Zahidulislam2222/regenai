@@ -13,8 +13,13 @@ function hostOf(value: string): string | null {
  */
 export function menuPath(url: string, ownHosts: string[]): string {
   if (url.startsWith('/') && !url.startsWith('//')) return url;
-  const host = hostOf(url);
-  if (!host || !ownHosts.some((own) => hostOf(own) === host)) return url;
-  const {pathname, search, hash} = new URL(url);
-  return `${pathname}${search}${hash}`;
+  let target;
+  try {
+    target = new URL(url);
+  } catch {
+    return url;
+  }
+  if (!/^https?:$/.test(target.protocol) || !ownHosts.some((own) => hostOf(own) === target.hostname)) return url;
+  // A path that starts with two slashes would lead to another site.
+  return `/${target.pathname.replace(/^\/+/, '')}${target.search}${target.hash}`;
 }

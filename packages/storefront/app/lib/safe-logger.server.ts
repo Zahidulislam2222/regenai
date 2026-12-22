@@ -7,6 +7,7 @@ const safeErrorCodes = {
   accountAddressChangeFailed: 'storefront.account_address_change_failed',
   accountExportFailed: 'storefront.account_export_failed',
   cartLinkFailed: 'storefront.cart_link_failed',
+  cartWriteUnconfirmed: 'storefront.cart_write_unconfirmed',
 } as const;
 
 export type SafeErrorEvent = keyof typeof safeErrorCodes;

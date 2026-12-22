@@ -28,21 +28,37 @@ const messageCopy: Record<CartMessage, string> = {
 };
 
 function GiftNote({note, maxLength}: {note: string; maxLength: number}) {
-  const copy = accountCopy.giftNote;
-  const [text, setText] = useState(note);
   return (
     <CartForm route="/cart" action={CartForm.ACTIONS.NoteUpdate}>
-      {(fetcher) => <div className="shopify-gift-note">
-        <h2>{copy.heading}</h2>
-        <label htmlFor="gift-note">{copy.label}</label>
-        <textarea id="gift-note" name="note" rows={3} maxLength={maxLength} value={text}
-          onChange={(event) => setText(event.target.value)} aria-describedby="gift-note-hint" />
-        <p id="gift-note-hint">{copy.hint.replace('{limit}', String(maxLength))}</p>
-        <button type="submit" className="button button-outline" disabled={fetcher.state !== 'idle'}>{copy.save}</button>
-        {/* Only while the box still shows what Shopify holds. */}
-        <p role="status">{note && text === note && fetcher.state === 'idle' ? copy.saved : ''}</p>
-      </div>}
+      {(fetcher) => <GiftNoteFields note={note} maxLength={maxLength} busy={fetcher.state !== 'idle'} />}
     </CartForm>
+  );
+}
+
+function GiftNoteFields({note, maxLength, busy}: {note: string; maxLength: number; busy: boolean}) {
+  const copy = accountCopy.giftNote;
+  const [text, setText] = useState(note);
+  // The text last sent. Shopify may hold it trimmed, and the box then follows.
+  const sent = useRef<string | null>(null);
+  useEffect(() => {
+    if (busy) { sent.current = text; return; }
+    if (sent.current !== null && sent.current.trim() === note.trim() && text === sent.current) setText(note);
+    sent.current = null;
+    // Only the end of a save may change the text, never typing.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [busy, note]);
+  return (
+    <div className="shopify-gift-note">
+      <h2>{copy.heading}</h2>
+      <label htmlFor="gift-note">{copy.label}</label>
+      <textarea id="gift-note" name="note" rows={3} maxLength={maxLength} value={text}
+        onChange={(event) => setText(event.target.value)} aria-describedby="gift-note-hint" />
+      <p id="gift-note-hint">{copy.hint.replace('{limit}', String(maxLength))}</p>
+      {/* Not disabled while saving: a disabled button would drop keyboard focus. */}
+      <button type="submit" className="button button-outline" aria-busy={busy}>{copy.save}</button>
+      {/* Only while the box still shows what Shopify holds. */}
+      <p role="status">{note && text === note && !busy ? copy.saved : ''}</p>
+    </div>
   );
 }
 
@@ -115,7 +131,7 @@ export function ShopifySandboxCartView({cart, checkoutUrl, maxLineQuantity, maxT
             </article>;
           })}</div>
           {/* The server refuses every change except removal while a foreign line is present. */}
-          {notice !== 'foreign' && <GiftNote key={cart?.note ?? ''} note={cart?.note ?? ''} maxLength={maxNoteLength} />}
+          {notice !== 'foreign' && <GiftNote note={cart?.note ?? ''} maxLength={maxNoteLength} />}
           <p className="cart-total">{editorial.ui.shopifyCartSubtotal}: {amount(cart?.cost?.subtotalAmount)}</p>
           {checkoutUrl ? <a className="button" href={checkoutUrl} rel="noreferrer">{editorial.ui.shopifyCartCheckout} <ArrowUpRight size={18} /></a>
             : <p>{editorial.ui.shopifyCartCheckoutClosed}</p>}

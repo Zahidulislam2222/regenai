@@ -13,6 +13,11 @@ function field(value: unknown, name: string): unknown {
   return value !== null && typeof value === 'object' ? (value as Record<string, unknown>)[name] : undefined;
 }
 
+/** Two Shopify APIs name the customer; only the number identifies the person. */
+function customerNumber(id: unknown): string | null {
+  return typeof id === 'string' ? /^gid:\/\/shopify\/Customer\/(\d+)(?:\?|$)/.exec(id)?.[1] ?? null : null;
+}
+
 /**
  * A linked cart carries a customer's identity, gift note and prefilled checkout.
  * A session can end without a sign-out, so the cart in this browser is compared
@@ -27,9 +32,9 @@ export async function cartOwner(
   try {
     if (!(await account.isLoggedIn())) return 'foreign';
     const result = await account.query(CUSTOMER_ID_QUERY);
-    const visitor = result.errors ? null : field(field(result.data, 'customer'), 'id');
-    if (typeof visitor !== 'string') return 'unknown';
-    return visitor === linkedTo ? 'own' : 'foreign';
+    const visitor = result.errors ? null : customerNumber(field(field(result.data, 'customer'), 'id'));
+    if (!visitor) return 'unknown';
+    return visitor === customerNumber(linkedTo) ? 'own' : 'foreign';
   } catch {
     return 'unknown';
   }

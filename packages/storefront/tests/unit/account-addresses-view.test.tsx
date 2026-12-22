@@ -29,6 +29,7 @@ describe('address page', () => {
     expect(form?.querySelector<HTMLInputElement>('[name=intent]')?.value).toBe('update');
     expect(form?.querySelector<HTMLInputElement>('[name=addressId]')?.value).toBe(id);
     expect(new URL(form!.action, 'https://store.example.test').searchParams.get('edit')).toBe(id);
+    expect(screen.getByRole('heading', {name: accountCopy.addresses.checkHeading})).toBeTruthy();
     const link = screen.getByRole('link', {name: 'City is required.'});
     expect(link.getAttribute('href')).toBe(`#${field.id}`);
     expect(field.getAttribute('aria-invalid')).toBe('true');

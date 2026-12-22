@@ -148,6 +148,15 @@ export async function action({request, context}: Route.ActionArgs) {
     throw backToCart(null); // The cart page names the item and explains what to do.
   }
 
+  // The answer may be lost after Shopify saved the change, so nothing is claimed.
+  const write = async <T,>(change: Promise<T>): Promise<T> => {
+    try {
+      return await change;
+    } catch {
+      logSafeError('cartWriteUnconfirmed');
+      throw backToCart('unconfirmed');
+    }
+  };
   let result;
   // Set only for a write that raises a quantity; lowering one cannot break a limit.
   let revert: ((cartId: string) => Promise<unknown>) | null = null;
@@ -159,7 +168,7 @@ export async function action({request, context}: Route.ActionArgs) {
       throw new Response('Invalid or unavailable sandbox line.', {status: 400});
     }
     // A stale reference would make Shopify reject the add, so start a new cart.
-    result = stale ? await context.cart.create({lines}) : await context.cart.addLines(lines);
+    result = await write(stale ? context.cart.create({lines}) : context.cart.addLines(lines));
     const added = lines[0];
     revert = async (cartId) => {
       const latest = inspectSandboxCart(await context.cart.get({cartId}), products, limits);
@@ -179,7 +188,7 @@ export async function action({request, context}: Route.ActionArgs) {
       throw new Response('Invalid sandbox line update.', {status: 400});
     }
     const previous = currentLines.find((line) => line.id === lines[0].id);
-    result = await context.cart.updateLines(lines);
+    result = await write(context.cart.updateLines(lines));
     if (previous && lines[0].quantity > previous.quantity) {
       revert = (cartId) => context.cart.updateLines([{id: previous.id, quantity: previous.quantity}], {cartId});
     }
@@ -191,7 +200,7 @@ export async function action({request, context}: Route.ActionArgs) {
     } catch {
       throw new Response('Invalid gift note.', {status: 400});
     }
-    result = await context.cart.updateNote(note);
+    result = await write(context.cart.updateNote(note));
   } else {
     let lineIds;
     try {
@@ -199,7 +208,7 @@ export async function action({request, context}: Route.ActionArgs) {
     } catch {
       throw new Response('Invalid sandbox line removal.', {status: 400});
     }
-    result = await context.cart.removeLines(lineIds);
+    result = await write(context.cart.removeLines(lineIds));
   }
   if (result.errors?.length || result.userErrors?.length || !result.cart?.id) {
     throw backToCart('failed');
@@ -224,12 +233,12 @@ export async function action({request, context}: Route.ActionArgs) {
       throw backToCart('unconfirmed', headers);
     }
     if (after.foreignLineIds.length > 0 || after.overLimit) {
+      let undone = false;
       try {
-        await revert(cartId);
-      } catch {
-        // Best effort: the cart page withholds checkout while the cart is over a limit.
-      }
-      throw backToCart('changed', headers);
+        const reverted = await revert(cartId) as {errors?: unknown[]; userErrors?: unknown[]} | undefined;
+        undone = Boolean(reverted) && !reverted?.errors?.length && !reverted?.userErrors?.length;
+      } catch { /* The cart page withholds checkout while the cart is over a limit. */ }
+      throw backToCart(undone ? 'changed' : 'unconfirmed', headers);
     }
   }
   return redirect('/cart', {headers});

@@ -120,7 +120,7 @@ export default function AddressesRoute() {
       {notice && !failed && <p role="status">{copy.notices[notice]}</p>}
       {failed && (
         <div ref={summary} tabIndex={-1} role="alert" className="account-errors">
-          <h2>{copy.errorHeading}</h2>
+          <h2>{fieldErrors.length > 0 ? copy.checkHeading : copy.errorHeading}</h2>
           {failed.message && <p>{failed.message}</p>}
           {fieldErrors.length > 0 && <ul>{fieldErrors.map(([name]) => (
             <li key={name}><a href={`#${prefix}-${name}`}>{failed.errors[name]}</a></li>

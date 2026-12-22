@@ -1,6 +1,6 @@
 import {act, cleanup, fireEvent, render, screen} from '@testing-library/react';
 import {useState} from 'react';
-import {createRoutesStub} from 'react-router';
+import {createRoutesStub, useLoaderData} from 'react-router';
 import {afterEach, describe, expect, it} from 'vitest';
 import {ShopifySandboxCartView} from '../../app/features/recovery/ShopifySandboxCartView';
 import {accountCopy} from '../../app/content/account';
@@ -67,6 +67,27 @@ describe('sandbox cart view', () => {
     expect(screen.getByText(accountCopy.giftNote.saved)).toBeTruthy();
     fireEvent.change(box, {target: {value: 'Hello again'}});
     expect(screen.queryByText(accountCopy.giftNote.saved)).toBeNull();
+  });
+
+  it('keeps focus and announces the note after saving, also when Shopify trims it', async () => {
+    let stored = '';
+    const Stub = createRoutesStub([{path: '/cart', loader: () => ({note: stored}),
+      action: async ({request}) => {
+        const sent = JSON.parse(String((await request.formData()).get('cartFormInput'))) as {inputs?: {note?: string}};
+        stored = String(sent.inputs?.note ?? 'Hello').trim();
+        return null;
+      },
+      Component: () => <ShopifySandboxCartView cart={{...cart, note: useLoaderData<{note: string}>().note} as never}
+        checkoutUrl={null} maxLineQuantity={4} maxTotalQuantity={12} maxNoteLength={250} />}]);
+    render(<Stub initialEntries={['/cart']} />);
+    const box = await screen.findByLabelText<HTMLTextAreaElement>(accountCopy.giftNote.label);
+    fireEvent.change(box, {target: {value: 'Hello  '}});
+    const save = screen.getByRole('button', {name: accountCopy.giftNote.save});
+    save.focus();
+    fireEvent.click(save);
+    expect(await screen.findByText(accountCopy.giftNote.saved)).toBeTruthy();
+    expect(screen.getByLabelText<HTMLTextAreaElement>(accountCopy.giftNote.label).value).toBe('Hello');
+    expect(document.activeElement).toBe(save);
   });
 
   it('moves focus to the heading when a line disappears', async () => {

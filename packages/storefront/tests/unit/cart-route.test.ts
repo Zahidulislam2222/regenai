@@ -176,13 +176,31 @@ describe('sandbox cart route', () => {
     expect(raced.cart.updateLines).toHaveBeenLastCalledWith([{id: 'l1', quantity: 1}], {cartId: 'gid://shopify/Cart/c1'});
   });
 
-  it('still explains the conflict when the revert itself fails', async () => {
-    const raced = context([cartOf(line('l1', 1), line('l2', 1)), cartOf(line('l1', 4), line('l2', 3))]);
-    raced.cart.updateLines.mockResolvedValueOnce({cart: {id: 'gid://shopify/Cart/c1'}})
-      .mockRejectedValueOnce(new Error('upstream'));
-    const response = await thrown(action({context: raced,
-      request: post('LinesUpdate', {lines: [{id: 'l1', quantity: 4}]})} as never));
-    expect(location(response)).toEqual([303, '/cart?message=changed']);
+  it('does not claim an undo that failed or was refused', async () => {
+    const outcomes = [() => Promise.reject(new Error('upstream')), () => Promise.resolve({userErrors: [{message: 'no'}]})];
+    for (const outcome of outcomes) {
+      const raced = context([cartOf(line('l1', 1), line('l2', 1)), cartOf(line('l1', 4), line('l2', 3))]);
+      raced.cart.updateLines.mockResolvedValueOnce({cart: {id: 'gid://shopify/Cart/c1'}}).mockImplementationOnce(outcome);
+      const response = await thrown(action({context: raced,
+        request: post('LinesUpdate', {lines: [{id: 'l1', quantity: 4}]})} as never));
+      expect(location(response)).toEqual([303, '/cart?message=unconfirmed']);
+    }
+  });
+
+  it('explains a write whose answer was lost and keeps the cart reference', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const writes = [['addLines', 'LinesAdd', {lines: [{merchandiseId: owned, quantity: 1}]}],
+      ['updateLines', 'LinesUpdate', {lines: [{id: 'l1', quantity: 2}]}],
+      ['removeLines', 'LinesRemove', {lineIds: ['l1']}], ['updateNote', 'NoteUpdate', {note: 'Hi'}]] as const;
+    for (const [method, intent, inputs] of writes) {
+      const lost = context([cartOf(line('l1', 1))]);
+      lost.cart[method].mockRejectedValueOnce(new Error('token secret'));
+      const response = await thrown(action({context: lost, request: post(intent, inputs)} as never));
+      expect(location(response)).toEqual([303, '/cart?message=unconfirmed']);
+      expect(response.headers.get('Set-Cookie')).toBeNull();
+    }
+    expect(logged.mock.calls).toEqual(Array(4).fill(['[regenai] storefront.cart_write_unconfirmed']));
+    logged.mockRestore();
   });
 
   it('keeps the cart reference when Shopify answers with a temporary error', async () => {
@@ -337,6 +355,19 @@ describe('cart and customer', () => {
       expect(response.status).toBe(502);
       expect(response.headers.get('Set-Cookie')).toBeNull();
     }
+  });
+
+  it('changes nothing while the owner cannot be confirmed', async () => {
+    const unsure = signedIn([linkedTo(me)]);
+    unsure.customerAccount.query.mockRejectedValue(new Error('x'));
+    const response = await thrown(action({context: unsure, request: post('LinesRemove', {lineIds: ['l1']})} as never));
+    expect(location(response)).toEqual([303, '/cart?message=failed']);
+    expect(unsure.cart.removeLines).not.toHaveBeenCalled();
+  });
+
+  it('recognises the same customer when the two Shopify APIs write the id differently', async () => {
+    const visitor = signedIn([linkedTo(`${me}?source=cart`)]);
+    expect(await open(visitor)).toMatchObject({cart: {id: guest.id}});
   });
 
   it('leaves a guest cart of a signed-out visitor alone', async () => {
