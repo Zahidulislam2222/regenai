@@ -121,14 +121,14 @@ Security incidents additionally follow [SECURITY.md](../SECURITY.md) and applica
 | Traces | Request correlation ID from edge through origin to upstream calls |
 | Alerts | Burn-rate SLO alerts; certificate, secret and backup expiry alerts |
 
-Today: the Hydrogen logger redacts private values, and the assistant retains bounded audit records and reports worker and backup age in `/assistant/health`. A [GitHub workflow](../.github/workflows/uptime.yml) asks the live home page, one product page and the assistant every ten minutes from outside the host and opens one issue when a check fails three times. The alert was tested on 2026-12-22 with a dead address; its schedule is active since that day. GitHub stops schedules after 60 days without activity in a public repository. It has one unnamed region and GitHub can delay or skip runs, so gaps count as unknown. There is no central metrics or trace platform; no observed uptime figure is available.
+Today: the Hydrogen logger redacts private values, and the assistant retains bounded audit records and reports worker and backup age in `/assistant/health`. A [GitHub workflow](../.github/workflows/uptime.yml) is set to ask the live home page, one product page and the assistant every ten minutes from outside the host and opens one issue when a check fails three times. The alert was tested on 2026-12-22 with a dead address; on that evening GitHub had not started the schedule yet, so runs so far were started by hand ([all runs](https://github.com/Zahidulislam2222/regenai/actions/workflows/uptime.yml)). GitHub stops schedules after 60 days without activity in a public repository. It has one unnamed region and GitHub can delay or skip runs, so gaps count as unknown. There is no central metrics or trace platform; no observed uptime figure is available.
 
 ## 8. Current status
 
 | Item | Status |
 |---|---|
 | SLO definitions (this document) | **Defined** |
-| External uptime monitoring | **Alert tested** 2026-12-22 with a dead address: one alert, received by email, closed on recovery. The schedule is active since 2026-12-22; no figure before 30 days |
+| External uptime monitoring | **Alert tested** 2026-12-22 with a dead address: one alert, received by email, closed on recovery. The 30 days start with the first scheduled run; none by the evening of 2026-12-22 ([all runs](https://github.com/Zahidulislam2222/regenai/actions/workflows/uptime.yml)) |
 | Redundant origin (≥2 independent instances) | **Planned**; two copies behind a balancer were tested on one computer only |
 | Immutable releases and rollback | **Live** for storefront and assistant; rollback drilled on the live site 2026-12-22 |
 | D1 point-in-time recovery | **Drilled** on staging 2026-12-22 |

@@ -31,7 +31,7 @@ Updated 2026-12-22. The assistant adds a Python service and a browser interface 
 | Conversation, memory, languages, image understanding | Live |
 | Policies, recommendations, approvals, hand-over, audit | Live |
 | One refund and one reply per approval | Verified on a test order; switched off on the live site |
-| Shopify and Gmail connections | Verified; other inboxes are built and need the client's own access |
-| Restart, backup and recovery | Live and tested |
+| Shopify and Gmail connections | Verified in December 2026; the Gmail permission has to be renewed. Other inboxes are built and need the client's own access |
+| Restart, backup and recovery | Live; restore tested, recovery on a new server not tried |
 
 Checks and limits are in [EVIDENCE.md](EVIDENCE.md#assistant-quality).

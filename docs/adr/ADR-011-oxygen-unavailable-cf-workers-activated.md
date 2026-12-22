@@ -1,6 +1,6 @@
 # ADR-011 — Oxygen unavailable on dev stores; Cloudflare Workers fallback activated
 
-> Planning update (2026-09-21): historical decision preserved. Current hosting, eligibility, runtime, cost and security assumptions must be checked against [PROJECT_PLAN.md](../../PROJECT_PLAN.md). Its audited findings supersede conflicting blanket claims here; no infrastructure migration has been performed.
+> Planning update (2026-09-21): historical decision preserved. Current hosting, eligibility, runtime, cost and security assumptions must be checked against [ARCHITECTURE.md](../ARCHITECTURE.md). Its audited findings supersede conflicting blanket claims here; no infrastructure migration has been performed.
 
 
 **Status:** Superseded by [ADR-022](ADR-022-node-self-hosting-on-existing-host.md) for storefront hosting (2026-12-11); the Oxygen denial evidence is kept as history

@@ -10,7 +10,7 @@ const servedByA = new Counter('served_by_a');
 const servedByB = new Counter('served_by_b');
 const target = __ENV.TARGET;
 const {run, routes, thresholds} = profile;
-// Authorized in PROJECT_PLAN.md (S01). Raising them needs the owner's decision, not a profile edit.
+// Authorized in PROJECT_PLAN.md, section Load tests. Raising them needs the owner's decision, not a profile edit.
 const ceilings = {vus: 5, starts_per_second: 2, seconds: 60, requests: 120};
 
 if (!/^http:\/\/balancer:\d+$/.test(target || '')) throw new Error('Only the local balancer may be tested');

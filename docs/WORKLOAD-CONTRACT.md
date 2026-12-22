@@ -94,7 +94,7 @@ Test distinct cases: warm public browse, cold cache, hot product, personalized c
 | Profile and scenario | [`local-smoke.json`](../tests/load/profiles/local-smoke.json), [`browse.js`](../tests/load/scenarios/browse.js) |
 | Command | `bash scripts/load-smoke.sh IMAGE OUTPUT_DIR` |
 | Environment | One developer computer; two storefront containers and a Caddy balancer on a Docker network without internet; fixture catalogue |
-| Load | 5 virtual users, 2 request starts per second, 60 seconds, 111 requests, no missed starts |
+| Load | 5 virtual users, 2 request starts per second, 55 seconds, 111 requests, no missed starts |
 | Result | 0 failed requests, 333 of 333 checks passed; median 11 ms, p95 49 ms, p99 75 ms |
 | Failure during the run | One storefront copy was stopped and started again; the balancer moved its requests to the other |
 

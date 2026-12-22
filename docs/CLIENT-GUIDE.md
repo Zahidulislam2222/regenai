@@ -27,7 +27,7 @@ Updated 2026-12-22. For a store owner who is considering or running RegenAI. No 
 
 ## Steps to open the store
 
-Public ordering is not open yet. Each step needs the result in the last column before the next one starts.
+Today public ordering is closed and there is no stock. Refunds and outgoing email are switched off on the live site, customer accounts and the merchant app run in the test environment, and one server carries the storefront and the assistant. Each step needs the result in the last column before the next one starts.
 
 | # | Step | Who | Done when |
 |---|---|---|---|
@@ -59,7 +59,7 @@ In the measured check of 2026-12-22, 26 assistant questions cost $0.14 in total.
 
 **Can the AI refund a customer by mistake?** Not on its own. The server checks the rules, a person approves the exact amount, and an unclear result is held for a person instead of being tried again.
 
-**What happens if the AI provider is down?** A second provider answers. If both fail, visitors get a clear message and a way to reach a person; the shop keeps working.
+**What happens if the AI provider is down?** If the first provider reports an error or cannot be reached, a second one answers. A request that was sent and then timed out is not sent again; the visitor gets a clear message and a way to reach a person. The shop keeps working.
 
 **Who sees customer data?** It is listed field by field in [PRIVACY.md](PRIVACY.md). Records are encrypted, and each client gets a separate installation and database.
 

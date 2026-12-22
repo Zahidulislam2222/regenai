@@ -21,7 +21,7 @@ A headless Shopify storefront with an interactive 3D product experience, an AI s
 | Customer accounts | Sign-in, orders, addresses, profile and data download | Shopify Customer Account API | Verified on staging |
 | [Merchant app](packages/app/README.md) | Installation, encrypted tokens, shop separation, uninstall and privacy requests | Cloudflare Workers, D1 | Verified on staging with a real install and uninstall |
 | [Checkout rules](packages/app/extensions/README.md) | Block unsafe product combinations; hide unsuitable delivery options | Rust, WebAssembly, Shopify Functions | Two rules verified in Shopify's checkout |
-| Operations | Versioned releases, rollback, encrypted backups, outside monitoring, automatic checks | Docker, Caddy, Cloudflare, GitHub Actions | Live |
+| Operations | Versioned releases, rollback, encrypted backups, automatic checks | Docker, Caddy, Cloudflare, GitHub Actions | Live; the outside uptime check is tested and its automatic schedule is starting |
 
 **Store status:** public ordering is not open yet. The product designs need production, stock and product approval first; the steps are in the [client guide](docs/CLIENT-GUIDE.md#steps-to-open-the-store).
 
@@ -56,7 +56,7 @@ Measured on 2026-12-22. Sources and limits are in the [evidence index](docs/EVID
 | Screen reader | The shopping journey passes with the real NVDA reader, driven by a script |
 | Rollback on the live site | 45 seconds |
 | Assistant backup | Every 15 minutes, encrypted; one copy a day outside the server, with an automatic test restore |
-| Real-model assistant check | 26 questions sent to Claude; every flagged answer was read and was safe |
+| Real-model assistant check | 26 questions sent to Claude. The automatic grader marked nine answers; the AI agent that built the project read them and found all nine safe |
 
 ## Where it is going
 

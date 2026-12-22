@@ -1,6 +1,6 @@
 # ADR-021 — Custom app on Cloudflare Workers + D1 (not Fly.io / Railway)
 
-> Planning update (2026-09-21): historical decision preserved. Current hosting, eligibility, runtime, cost and security assumptions must be checked against [PROJECT_PLAN.md](../../PROJECT_PLAN.md). Its audited findings supersede conflicting blanket claims here; no infrastructure migration has been performed.
+> Planning update (2026-09-21): historical decision preserved. Current hosting, eligibility, runtime, cost and security assumptions must be checked against [ARCHITECTURE.md](../ARCHITECTURE.md). Its audited findings supersede conflicting blanket claims here; no infrastructure migration has been performed.
 
 
 **Status:** Partly superseded by [ADR-025](ADR-025-merchant-app-workers-d1-database-state.md) (2026-12-11): the Workers and D1 target stands; the OAuth-state and token-storage clauses are replaced

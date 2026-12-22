@@ -8,7 +8,7 @@ Updated 2026-12-22. Related: [ARCHITECTURE.md](ARCHITECTURE.md), [RELIABILITY.md
 
 | Question | Answer |
 |---|---|
-| Who carries the heaviest work? | Shopify runs checkout, payment, orders and stock. Cloudflare answers most page requests from its cache |
+| Who carries the heaviest work? | Shopify runs checkout, payment, orders and stock. In the design Cloudflare answers most page requests from its cache; today it caches static files, not pages |
 | What does RegenAI scale itself? | Storefront servers without memory of their own, and the assistant with its database |
 | What decides the cost and size? | The share of requests answered by the CDN: at 1M people, 99% cached means about 2,000 requests per second for our servers instead of 33,000 |
 | How many steps? | Four: today, 10k, 100k, 1M+. Each adds infrastructure and is tested before the next |
@@ -146,7 +146,7 @@ CI fails on missed thresholds, dropped iterations or missing scenarios. The load
 | Queue-backed idempotent webhooks | **Planned** | Stage 3 of the [roadmap](ROADMAP.md) |
 | k6 scenario with failing thresholds | **Built** | [`tests/load`](../tests/load/scenarios/browse.js); started by hand in GitHub Actions, refuses a profile above the approved limits |
 | Measured per-instance throughput `P` | **Not measured** | The local test stops at 2 request starts per second, far below the limit of a server. Test 1 in §8 measures it |
-| Highest measured load | **2 request starts/s, 5 virtual users, 60 s** | Median 11 ms, p95 49 ms, p99 75 ms on a developer computer without internet; not a capacity figure |
+| Highest measured load | **2 request starts/s, 5 virtual users, 55 s** | Median 11 ms, p95 49 ms, p99 75 ms on a developer computer without internet; not a capacity figure |
 
 ## 10. Assistant workload and AI concurrency
 

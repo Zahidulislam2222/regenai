@@ -84,7 +84,7 @@ Browser sessions use secure HttpOnly cookies, private responses bypass shared ca
 | Conversations, tickets, policies, approvals, audit, jobs, spend reservations | Assistant SQLite | Payloads encrypted; identifiers and timestamps are plain metadata |
 | Shopify and Gmail grants | Encrypted connection records in the assistant database | Gmail permission is renewed every seven days until Google verifies the app |
 | Merchant tokens, sessions, OAuth state, webhook deliveries, privacy requests | D1 | Verified on staging |
-| Function thresholds and tiers | Compiled Rust constants | Open gap: needs one maintained configuration owner |
+| Function thresholds and tiers | `packages/app/extensions-shared/rules.json` | Checked and compiled into the Functions when they are built |
 | Released artifacts | Local release package | Live must match by hash |
 
 ## Critical flows
@@ -113,7 +113,7 @@ sequenceDiagram
   Note over A,S: Uncertain outcomes are held for reconciliation, never retried blindly
 ```
 
-Merchant app: single-use sign-in state, expiring sessions, encrypted tokens bound to one shop, signature check before anything is read, each message handled once, and an uninstall that removes the key and all sessions. It runs on an isolated staging server and database and was installed on and removed from a real store.
+Merchant app: single-use sign-in state, expiring sessions, encrypted tokens bound to one shop, signature check before anything is read, each message handled once, and an uninstall that removes the key and all sessions. It runs on an isolated staging server and database and was installed on and removed from a Shopify test store.
 
 ## Objectives and failure domains
 
@@ -149,7 +149,7 @@ Current decisions are recorded in [adr/](adr/):
 |---|---|
 | [ADR-022](adr/ADR-022-node-self-hosting-on-existing-host.md) | Hydrogen runs as a Node container on the existing host; replaces the Oxygen and Workers hosting choices in ADR-004 and ADR-011 |
 | [ADR-023](adr/ADR-023-python-assistant-with-sqlite.md) | The support assistant is a separate Python service with one SQLite database |
-| [ADR-024](adr/ADR-024-configured-model-provider.md) | Model access goes through one configured provider endpoint with service-side budgets |
+| [ADR-024](adr/ADR-024-configured-model-provider.md) | Model access goes through configured providers, Anthropic first and OpenRouter as backup, with service-side budgets |
 | [ADR-025](adr/ADR-025-merchant-app-workers-d1-database-state.md) | The merchant app stays on Workers and D1 with database-backed OAuth state; replaces parts of ADR-021 |
 
 Each record states its review triggers. Planned triggers: move the assistant to a server database when a second instance, a second tenant or measured write contention appears; add an independent host before real customer data or after a host-level availability breach; add public edge caching only on measured origin load.

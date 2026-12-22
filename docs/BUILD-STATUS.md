@@ -32,13 +32,14 @@ How the project changed between its October release and today.
 | Screen reader | Automatic scans only | Real NVDA run; four faults found, fixed and released |
 | Backup and recovery | One manual restore test | Copy every 15 minutes, daily copy elsewhere, automatic test restore |
 | Rollback | Written, never tried | 45 seconds on the live site, 5 seconds without a shop page |
-| Outside monitoring | None | Check from outside with one alert per outage, sent by email |
+| Outside monitoring | None | Check from outside with one alert per outage, tested by email; its automatic schedule is the open point below |
 | Runtime packages with known advisories | Several, some rated high | 0 |
 | Tests | 184 JavaScript, 86 Python | 257 storefront, 30 merchant app, 297 Python, and more for scripts and rules |
 
 ## Open points
 
-- **Uptime:** no percentage is published before 30 full days are measured. The scheduled check and its first result are tracked in [RELIABILITY.md](RELIABILITY.md#8-current-status).
+- **Uptime:** the check was started by hand so far. Its automatic schedule had not begun by the evening of 22 December 2026, and the 30-day measurement starts with its first run. Tracked in [RELIABILITY.md](RELIABILITY.md#8-current-status).
+- **Inbox:** the Gmail permission of the live assistant ran out around 19 December 2026. No mail is imported until it is renewed; permanent access needs Google's verification.
 - **Capacity:** the highest measured load is a small local run. The path to 1M+ is a plan with tests at each step.
 - **Legal review:** controls are prepared; the decisions need the client's facts and a qualified person.
 - **Not built, by the owner's decision:** discount-stacking rule, company sales, regional markets, subscriptions, checkout extensions, affiliate and consultation features, AI ranking, vector search and reporting.

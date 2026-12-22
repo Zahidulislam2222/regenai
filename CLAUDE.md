@@ -14,7 +14,7 @@ Documents orient; they do not prove current behaviour. Check source and tests, a
 
 ## Phase order
 
-Work follows the ten phases in `PROJECT_PLAN.md`, one at a time and in order. Before a phase starts, list every owner-only action it needs and ask once (rule 26). Inside a phase, record a surprise blocker, keep working on the phase's other tasks and batch questions at the end. A phase closes only when each exit item is Verified or explicitly owner-Deferred (rule 15).
+The ten phases in `PROJECT_PLAN.md` are finished. New work follows the stages in `docs/ROADMAP.md`, one at a time and in order. Before a stage starts, list every owner-only action it needs and ask once (rule 26). Inside a stage, record a surprise blocker, keep working on the phase's other tasks and batch questions at the end. A phase closes only when each exit item is Verified or explicitly owner-Deferred (rule 15).
 
 ## Commands
 

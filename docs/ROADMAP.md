@@ -8,8 +8,8 @@ Updated 2026-12-22. Steps follow their dependencies, not fixed dates: a step sta
 |---|---|---|
 | Foundation | Storefront, assistant, merchant app, releases, recovery | Done, 22 December 2026 |
 | 1. Open the store | First real customers | Next; needs the client's product and business decisions |
-| 2. Dependable service | 99.9% uptime, measured | Outside check built; second server planned |
-| 3. Growth to 100k | 100,000 people active at once | Planned |
+| 2. Dependable service | 99.9% uptime, measured | Outside check tested; second server planned |
+| 3. Growth to 10k, then 100k | 10,000 and then 100,000 people active at once, each measured | Planned |
 | 4. Growth to 1M+ | More than a million active at once, two or more regions | Planned |
 | 5. More ways to sell | Subscriptions, company sales, regional markets | Planned, chosen per client |
 
@@ -34,13 +34,14 @@ Updated 2026-12-22. Steps follow their dependencies, not fixed dates: a step sta
 | Central logs, metrics and alerts with a named person on duty | A planned failure reaches that person in time |
 | Restore on a brand-new server | Measured recovery time and data loss |
 
-## 3. Growth to 100k active people
+## 3. Growth to 10k, then 100k active people
 
 | Work | Proof that it is done |
 |---|---|
 | CDN caching of public pages, never of private ones | Cache tests, and server load at the planned level |
 | Measure how much one storefront server can carry | Repeatable load report |
 | Move the assistant to a shared database with a durable queue | No lost, doubled or mixed-up records while a server is stopped |
+| Durable queue for Shopify's messages | No lost or doubled message in a burst test |
 | Limits per client for AI use | One busy client cannot slow another |
 
 ## 4. Growth to 1M+ active people

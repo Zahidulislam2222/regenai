@@ -4,7 +4,7 @@ Updated 2026-12-22. This page holds the phases, the acceptance rules and the sco
 
 ## The ten phases
 
-Each phase was finished before the next one started. All ten are finished.
+The phases were worked in this order and all ten are finished. Phases 1 and 2 were closed by the owner's decision; their open checks, the storefront review and the screen reader, were done in phases 3 and 8. One item of phase 9 stays open: the 30-day uptime measurement.
 
 | # | Phase | What had to be proven | Finished |
 |---|---|---|---|
@@ -19,7 +19,7 @@ Each phase was finished before the next one started. All ten are finished.
 | 9 | Operations and recovery | Alert received by email, backup outside the server, rollback on the live site, local load test | 2026-12-22 |
 | 10 | Release and handover | Live files equal the reviewed package; evidence index; a fresh reader sets the project up from its documents | 2026-12-22 |
 
-Two things need time or people outside the project and are not claimed: the first 30 days of uptime, and the legal review.
+Two things need time or people outside the project and are not claimed: 30 days of measured uptime, which start with the first scheduled check, and the legal review.
 
 ## Scope
 

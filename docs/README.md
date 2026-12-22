@@ -52,7 +52,7 @@ New here? Clients start with the [client guide](CLIENT-GUIDE.md), developers wit
 | [../DESIGN.md](../DESIGN.md) | Colors, type, motion and where they are defined |
 | [AI_GOVERNANCE.md](AI_GOVERNANCE.md) | How AI coding tools are used and controlled |
 | [../DEFECT-LOG.md](../DEFECT-LOG.md) | Mistakes that slipped through and the check added for each |
-| [../PROJECT_PLAN.md](../PROJECT_PLAN.md) | Full plan with acceptance criteria |
+| [../PROJECT_PLAN.md](../PROJECT_PLAN.md) | Phases, acceptance rules, scope and load-test limits |
 | [FRONTEND-SPEC.md](FRONTEND-SPEC.md) · [FRONTEND-REVIEW.md](FRONTEND-REVIEW.md) | First design specification and review, September 2026 |
 
 ## Status words
