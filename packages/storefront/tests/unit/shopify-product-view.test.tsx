@@ -78,11 +78,11 @@ describe('Shopify concept product page', () => {
     const available = {...product, availableForSale: true,
       variants: [{...product.variants[0], availableForSale: true}]};
     render(<MemoryRouter><ShopifyCatalogView products={[available]} sandboxCartEnabled /></MemoryRouter>);
-    expect(screen.getByText('Original product designs. Local development-store test orders only.'))
+    expect(screen.getByText('Original product designs. Test orders only.'))
       .toBeTruthy();
     expect(screen.getByText('CHECKOUT RESTRICTED')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', {name: 'Compare product'}));
-    expect(screen.getByText('Available for local development-store test orders')).toBeTruthy();
+    expect(screen.getByText('Available for test orders')).toBeTruthy();
     expect(screen.queryByText('Explore the collection. Ordering is currently closed.')).toBeNull();
   });
 
