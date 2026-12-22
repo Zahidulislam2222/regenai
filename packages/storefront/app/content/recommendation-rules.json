@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "purpose": "Suggest other published products from maintained product facts only. No visitor data, health detail, purchase history or model is used, so nothing is stored or logged.",
+  "limit": 3,
+  "sameCategoryReason": "From the same category: {category}.",
+  "otherCategoryReason": "From another category: {category}.",
+  "otherCategory": {"Release": "Reset", "Move": "Release", "Reset": "Move"}
+}

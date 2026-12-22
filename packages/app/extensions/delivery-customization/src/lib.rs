@@ -7,8 +7,7 @@
 //!      Class II device. Rationale: Class II devices require carrier
 //!      tracking + adult signature; same-day / next-day couriers don't
 //!      reliably meet that chain-of-custody. Matches options whose
-//!      handle / code / title contains "express", "same-day",
-//!      "overnight", or "next-day" (case-insensitive).
+//!      handle / code / title contains an express term (case-insensitive).
 //!   2. Rename delivery options with a "Signature required"
 //!      suffix on carts that contain any line requiring signature
 //!      delivery — read from the product metafield
@@ -18,7 +17,17 @@
 //!
 //! Guest / plain-product carts pass through untouched.
 
+use regenai_extensions_shared::rules::{
+    EXPRESS_TERMS, RESTRICTED_DEVICE_CLASS, SIGNATURE_LABEL, SIGNATURE_TAGS,
+};
 use serde::{Deserialize, Serialize};
+use shopify_function::prelude::*;
+
+#[typegen("schema.graphql")]
+pub mod schema {
+    #[query("src/input.graphql")]
+    pub mod run {}
+}
 
 // ---------------------------------------------------------------------------
 // Input
@@ -59,7 +68,9 @@ struct CartLine {
 #[derive(Debug, Deserialize)]
 #[serde(tag = "__typename")]
 enum Merchandise {
-    ProductVariant { product: Product },
+    ProductVariant {
+        product: Product,
+    },
     #[serde(other)]
     Other,
 }
@@ -111,8 +122,6 @@ struct RenameOperation {
 // Pure rules core.
 // ---------------------------------------------------------------------------
 
-const EXPRESS_NEEDLES: [&str; 5] = ["express", "same-day", "same day", "overnight", "next-day"];
-
 fn is_express(opt: &DeliveryOption) -> bool {
     let pool = format!(
         "{} {} {}",
@@ -120,7 +129,7 @@ fn is_express(opt: &DeliveryOption) -> bool {
         opt.title.as_deref().unwrap_or("").to_lowercase(),
         opt.code.as_deref().unwrap_or("").to_lowercase(),
     );
-    EXPRESS_NEEDLES.iter().any(|needle| pool.contains(needle))
+    EXPRESS_TERMS.iter().any(|needle| pool.contains(needle))
 }
 
 fn cart_has_class_ii(cart: &Cart) -> bool {
@@ -128,7 +137,7 @@ fn cart_has_class_ii(cart: &Cart) -> bool {
         Merchandise::ProductVariant { product } => product
             .fda_class
             .as_ref()
-            .map(|m| m.value.trim() == "Class II")
+            .map(|m| m.value.trim() == RESTRICTED_DEVICE_CLASS)
             .unwrap_or(false),
         _ => false,
     })
@@ -151,7 +160,7 @@ fn cart_needs_signature(cart: &Cart) -> bool {
                 .as_ref()
                 .map(|m| {
                     let v = &m.value;
-                    v.contains("pacemaker") || v.contains("epilepsy-history")
+                    SIGNATURE_TAGS.iter().any(|tag| v.contains(tag))
                 })
                 .unwrap_or(false)
         }
@@ -183,11 +192,11 @@ fn run_rules(input: &Input) -> Output {
             if needs_sig {
                 let current = opt.title.clone().unwrap_or_default();
                 // Avoid double-suffixing if we somehow re-run on our own output.
-                if !current.contains("Signature required") {
+                if !current.contains(SIGNATURE_LABEL) {
                     let new_title = if current.is_empty() {
-                        "Signature required".to_string()
+                        SIGNATURE_LABEL.to_string()
                     } else {
-                        format!("{current} — Signature required")
+                        format!("{current} — {SIGNATURE_LABEL}")
                     };
                     ops.push(Operation::Rename(RenameOperation {
                         delivery_option_handle: opt.handle.clone(),
@@ -202,18 +211,85 @@ fn run_rules(input: &Input) -> Output {
 }
 
 // ---------------------------------------------------------------------------
-// WASM entry.
+// Shopify Function ABI boundary.
 // ---------------------------------------------------------------------------
-#[cfg(target_arch = "wasm32")]
-#[no_mangle]
-pub extern "C" fn _start() {
-    use std::io::{self, Read, Write};
-    let mut buf = String::new();
-    io::stdin().read_to_string(&mut buf).expect("read stdin");
-    let input: Input = serde_json::from_str(&buf).expect("parse input");
-    let output = run_rules(&input);
-    let payload = serde_json::to_string(&output).expect("serialise output");
-    io::stdout().write_all(payload.as_bytes()).expect("write");
+#[shopify_function]
+fn cart_delivery_options_transform_run(
+    input: schema::run::Input,
+) -> shopify_function::Result<schema::CartDeliveryOptionsTransformRunResult> {
+    let cart = input.cart();
+    let source = Input {
+        cart: Cart {
+            delivery_groups: cart
+                .delivery_groups()
+                .iter()
+                .map(|group| DeliveryGroup {
+                    id: group.id().to_string(),
+                    delivery_options: group
+                        .delivery_options()
+                        .iter()
+                        .map(|option| DeliveryOption {
+                            handle: option.handle().to_string(),
+                            title: option.title().cloned(),
+                            code: option.code().cloned(),
+                        })
+                        .collect(),
+                })
+                .collect(),
+            lines: cart
+                .lines()
+                .iter()
+                .map(|line| CartLine {
+                    merchandise: match line.merchandise() {
+                        schema::run::input::cart::lines::Merchandise::ProductVariant(variant) => {
+                            Merchandise::ProductVariant {
+                                product: Product {
+                                    fda_class: variant.product().fda_class().as_ref().map(
+                                        |field| Metafield {
+                                            value: field.value().to_string(),
+                                        },
+                                    ),
+                                    ships_with_signature: variant
+                                        .product()
+                                        .ships_with_signature()
+                                        .as_ref()
+                                        .map(|field| Metafield {
+                                            value: field.value().to_string(),
+                                        }),
+                                    contraindications: variant
+                                        .product()
+                                        .contraindications()
+                                        .as_ref()
+                                        .map(|field| Metafield {
+                                            value: field.value().to_string(),
+                                        }),
+                                },
+                            }
+                        }
+                        _ => Merchandise::Other,
+                    },
+                })
+                .collect(),
+        },
+    };
+    let operations = run_rules(&source)
+        .operations
+        .into_iter()
+        .map(|operation| match operation {
+            Operation::Hide(hide) => {
+                schema::Operation::DeliveryOptionHide(schema::DeliveryOptionHideOperation {
+                    delivery_option_handle: hide.delivery_option_handle,
+                })
+            }
+            Operation::Rename(rename) => {
+                schema::Operation::DeliveryOptionRename(schema::DeliveryOptionRenameOperation {
+                    delivery_option_handle: rename.delivery_option_handle,
+                    title: rename.title,
+                })
+            }
+        })
+        .collect();
+    Ok(schema::CartDeliveryOptionsTransformRunResult { operations })
 }
 
 // ---------------------------------------------------------------------------
@@ -311,7 +387,10 @@ mod tests {
     fn plain_cart_emits_no_ops() {
         let out = run_rules(&mk_input(
             vec![line_plain()],
-            vec![opt("standard", Some("Standard"), None), opt("express", Some("Express"), None)],
+            vec![
+                opt("standard", Some("Standard"), None),
+                opt("express", Some("Express"), None),
+            ],
         ));
         assert!(out.operations.is_empty());
     }
@@ -414,11 +493,7 @@ mod tests {
     fn rename_does_not_double_suffix() {
         let out = run_rules(&mk_input(
             vec![line_needs_signature_via_flag()],
-            vec![opt(
-                "standard",
-                Some("Ground — Signature required"),
-                None,
-            )],
+            vec![opt("standard", Some("Ground — Signature required"), None)],
         ));
         assert!(out.operations.is_empty());
     }

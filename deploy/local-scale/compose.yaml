@@ -1,0 +1,51 @@
+# Two copies of the storefront behind a balancer, on a network without any way out.
+# Local proof only: copies on one computer do not survive losing that computer.
+name: regenai-local-scale
+
+x-storefront: &storefront
+  image: ${STOREFRONT_IMAGE:?Set the image to test}
+  env_file: ../../.github/fixtures/storefront-browser.env
+  environment:
+    NODE_SERVER_HOST: 0.0.0.0
+  user: "1000:1000"
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  tmpfs: ["/tmp:rw,noexec,nosuid,nodev,size=32m,mode=1777"]
+  mem_limit: 768m
+  cpus: 1.0
+  pids_limit: 64
+  networks: [sealed]
+  healthcheck:
+    test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/readyz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+    interval: 2s
+    timeout: 2s
+    retries: 15
+
+services:
+  storefront-a: *storefront
+  storefront-b: *storefront
+  balancer:
+    image: caddy:2.11.4-alpine@sha256:6aeddd44c3078b0f9a35206472a11420648a79c184603ef95957d0a20044cb2b
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro"]
+    networks: [sealed]
+    mem_limit: 128m
+    depends_on:
+      storefront-a: {condition: service_healthy}
+      storefront-b: {condition: service_healthy}
+  load:
+    image: grafana/k6@sha256:5221b620a4f874faff6e32ba597aa667c058391fe4898b1c6f6377f062c6cdec
+    profiles: [load]
+    environment:
+      TARGET: http://balancer:8080
+      K6_NO_USAGE_REPORT: "true"
+    volumes:
+      - ../../tests/load:/load:ro
+      - ${LOAD_OUTPUT:?Set the output directory}:/out
+    networks: [sealed]
+    mem_limit: 512m
+    command: ["run", "--quiet", "/load/scenarios/browse.js"]
+
+networks:
+  sealed:
+    internal: true

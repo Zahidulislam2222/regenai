@@ -30,6 +30,7 @@ enabled = true
 PUBLIC_STORE_DOMAIN = "regenai.myshopify.com"
 PUBLIC_CHECKOUT_DOMAIN = "regenai.myshopify.com"
 NODE_ENV = "production"
+CATALOG_SOURCE = "shopify"
 
 # ---------------------------------------------------------------------------
 # Environment: preview  (per-PR ephemeral deploys from deploy-preview.yml)
@@ -51,7 +52,8 @@ name = "regenai-storefront-staging"
 [env.staging.vars]
 PUBLIC_STORE_DOMAIN = "regenai.myshopify.com"
 PUBLIC_CHECKOUT_DOMAIN = "regenai.myshopify.com"
-NODE_ENV = "staging"
+NODE_ENV = "production"
+CATALOG_SOURCE = "shopify"
 
 # ---------------------------------------------------------------------------
 # Environment: production  (deploy-production.yml on tagged releases to main)
@@ -63,3 +65,4 @@ name = "regenai-storefront"
 PUBLIC_STORE_DOMAIN = "regenai.myshopify.com"
 PUBLIC_CHECKOUT_DOMAIN = "regenai.myshopify.com"
 NODE_ENV = "production"
+CATALOG_SOURCE = "shopify"

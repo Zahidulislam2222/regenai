@@ -4,22 +4,29 @@
 //!
 //! Applies a two-layer discount to every cart line when the cart's buyer
 //! is a B2B company:
-//!   1. Base tier discount read from `Company.metafield(regenai/tier)` —
-//!      bronze 5%, silver 10%, gold 15%, platinum 20%.
+//!   1. Base tier discount read from `Company.metafield(regenai/tier)`.
+//!      All values are in `extensions-shared/rules.json`.
 //!   2. A location-level override, if the `Company.Location.metafield(
-//!      regenai/location_tier)` is set — same four values; higher of the
+//!      regenai/location_tier)` is set — same values; higher of the
 //!      two wins so a gold-tier company's premier location can upgrade to
 //!      platinum without having to reassign the whole company.
 //!   3. Volume adder based on the cart subtotal:
-//!        ≥ $500  → +2 pp
-//!        ≥ $1000 → +5 pp   (supersedes the 2 pp)
-//!        ≥ $5000 → +10 pp  (supersedes the 5 pp)
-//!      Capped at 40% total (PROJECT_PLAN §6 "discount stacking cap").
+//!      each step in `volume_steps` adds points, up to `total_cap_percent`.
 //!
 //! Guest / non-B2B carts pass through untouched (no operations returned).
 
-use regenai_extensions_shared::CompanyTier;
+use regenai_extensions_shared::{
+    rules::{TOTAL_DISCOUNT_CAP_PCT, VOLUME_STEPS},
+    CompanyTier,
+};
 use serde::{Deserialize, Serialize};
+use shopify_function::prelude::*;
+
+#[typegen("schema.graphql")]
+pub mod schema {
+    #[query("src/input.graphql")]
+    pub mod run {}
+}
 
 // ---------------------------------------------------------------------------
 // Input
@@ -147,8 +154,6 @@ struct FixedPerUnit {
 // Pure rules core — separate from I/O + Shopify wire format.
 // ---------------------------------------------------------------------------
 
-const CAP_TOTAL_PCT: u32 = 40;
-
 fn effective_tier(
     company: Option<CompanyTier>,
     location: Option<CompanyTier>,
@@ -157,36 +162,16 @@ fn effective_tier(
         (None, None) => None,
         (Some(c), None) => Some(c),
         (None, Some(l)) => Some(l),
-        (Some(c), Some(l)) => Some(max_tier(c, l)),
-    }
-}
-
-fn max_tier(a: CompanyTier, b: CompanyTier) -> CompanyTier {
-    let rank = |t: CompanyTier| -> u8 {
-        match t {
-            CompanyTier::Bronze => 0,
-            CompanyTier::Silver => 1,
-            CompanyTier::Gold => 2,
-            CompanyTier::Platinum => 3,
-        }
-    };
-    if rank(a) >= rank(b) {
-        a
-    } else {
-        b
+        (Some(c), Some(l)) => Some(c.max(l)),
     }
 }
 
 fn volume_adder_pct(subtotal_cents: u64) -> u32 {
-    if subtotal_cents >= 500_000 {
-        10
-    } else if subtotal_cents >= 100_000 {
-        5
-    } else if subtotal_cents >= 50_000 {
-        2
-    } else {
-        0
-    }
+    VOLUME_STEPS
+        .iter()
+        .rev()
+        .find(|(minimum, _)| subtotal_cents >= *minimum)
+        .map_or(0, |(_, points)| *points)
 }
 
 fn effective_discount_pct(
@@ -197,9 +182,9 @@ fn effective_discount_pct(
     let Some(tier) = effective_tier(company, location) else {
         return 0;
     };
-    let base = u32::from(tier.base_discount_pct());
+    let base = tier.base_discount_pct();
     let volume = volume_adder_pct(subtotal_cents);
-    (base + volume).min(CAP_TOTAL_PCT)
+    (base + volume).min(TOTAL_DISCOUNT_CAP_PCT)
 }
 
 fn money_to_cents(amount: &str) -> Option<u64> {
@@ -285,18 +270,93 @@ fn run_rules(input: &Input) -> Output {
 }
 
 // ---------------------------------------------------------------------------
-// WASM entry point.
+// Shopify Function ABI boundary. Shopify restricts lineUpdate activation to Plus.
 // ---------------------------------------------------------------------------
-#[cfg(target_arch = "wasm32")]
-#[no_mangle]
-pub extern "C" fn _start() {
-    use std::io::{self, Read, Write};
-    let mut buf = String::new();
-    io::stdin().read_to_string(&mut buf).expect("read stdin");
-    let input: Input = serde_json::from_str(&buf).expect("parse input");
-    let output = run_rules(&input);
-    let payload = serde_json::to_string(&output).expect("serialise output");
-    io::stdout().write_all(payload.as_bytes()).expect("write");
+#[shopify_function]
+fn cart_transform_run(
+    input: schema::run::Input,
+) -> shopify_function::Result<schema::CartTransformRunResult> {
+    let cart = input.cart();
+    let purchasing_company = cart
+        .buyer_identity()
+        .and_then(|buyer| buyer.purchasing_company());
+    let subtotal_cents: u64 = cart.lines().iter().fold(0_u64, |total, line| {
+        total.saturating_add(
+            money_to_cents(&line.cost().subtotal_amount().amount().to_string()).unwrap_or(0),
+        )
+    });
+    let source = Input {
+        cart: Cart {
+            cost: Cost {
+                subtotal_amount: Money {
+                    amount: cents_to_money(subtotal_cents),
+                    currency_code: String::new(),
+                },
+            },
+            lines: cart
+                .lines()
+                .iter()
+                .map(|line| CartLine {
+                    id: line.id().to_string(),
+                    cost: LineCost {
+                        amount_per_quantity: Money {
+                            amount: line.cost().amount_per_quantity().amount().to_string(),
+                            currency_code: String::new(),
+                        },
+                    },
+                    merchandise: match line.merchandise() {
+                        schema::run::input::cart::lines::Merchandise::ProductVariant(_) => {
+                            Merchandise::ProductVariant {}
+                        }
+                        _ => Merchandise::Other,
+                    },
+                })
+                .collect(),
+            buyer_identity: Some(BuyerIdentity {
+                purchasing_company: purchasing_company.map(|company| PurchasingCompany {
+                    company: Some(Company {
+                        tier: company.company().tier().as_ref().map(|field| Metafield {
+                            value: field.value().to_string(),
+                        }),
+                    }),
+                    location: Some(Location {
+                        location_tier: company.location().location_tier().as_ref().map(|field| {
+                            Metafield {
+                                value: field.value().to_string(),
+                            }
+                        }),
+                    }),
+                }),
+            }),
+        },
+    };
+    let operations = run_rules(&source)
+        .operations
+        .into_iter()
+        .filter_map(|operation| {
+            let Operation::Update(update) = operation;
+            let amount = update
+                .price
+                .adjustment
+                .fixed_pricing_per_unit
+                .amount
+                .parse()
+                .ok()?;
+            Some(schema::Operation::LineUpdate(schema::LineUpdateOperation {
+                cart_line_id: update.cart_line_id,
+                image: None,
+                price: Some(schema::LineUpdateOperationPriceAdjustment {
+                    adjustment: schema::LineUpdateOperationPriceAdjustmentValue::FixedPricePerUnit(
+                        schema::LineUpdateOperationFixedPricePerUnitAdjustment {
+                            amount: shopify_function::scalars::Decimal(amount),
+                        },
+                    ),
+                }),
+                title: update.title,
+            }))
+        })
+        .collect();
+    Ok(schema::CartTransformRunResult { operations })
 }
 
 // ---------------------------------------------------------------------------
@@ -306,15 +366,19 @@ pub extern "C" fn _start() {
 mod tests {
     use super::*;
 
+    fn tier(name: &str) -> CompanyTier {
+        CompanyTier::parse(name).unwrap()
+    }
+
     #[test]
     fn effective_tier_prefers_max() {
         assert_eq!(
-            effective_tier(Some(CompanyTier::Bronze), Some(CompanyTier::Platinum)),
-            Some(CompanyTier::Platinum)
+            effective_tier(Some(tier("bronze")), Some(tier("platinum"))),
+            Some(tier("platinum"))
         );
         assert_eq!(
-            effective_tier(Some(CompanyTier::Gold), Some(CompanyTier::Silver)),
-            Some(CompanyTier::Gold)
+            effective_tier(Some(tier("gold")), Some(tier("silver"))),
+            Some(tier("gold"))
         );
         assert_eq!(effective_tier(None, None), None);
     }
@@ -334,7 +398,7 @@ mod tests {
     #[test]
     fn bronze_below_volume_threshold_is_5pct() {
         assert_eq!(
-            effective_discount_pct(Some(CompanyTier::Bronze), None, 10_000),
+            effective_discount_pct(Some(tier("bronze")), None, 10_000),
             5
         );
     }
@@ -342,7 +406,7 @@ mod tests {
     #[test]
     fn platinum_with_5k_subtotal_totals_30() {
         assert_eq!(
-            effective_discount_pct(Some(CompanyTier::Platinum), None, 1_000_000),
+            effective_discount_pct(Some(tier("platinum")), None, 1_000_000),
             30
         );
     }
@@ -350,9 +414,9 @@ mod tests {
     #[test]
     fn cap_clamps_at_40() {
         // Current tiers can't naturally exceed 30 — but the cap constant
-        // exists so the min(CAP_TOTAL_PCT) call stays meaningful if
+        // exists so the min(TOTAL_DISCOUNT_CAP_PCT) call stays meaningful if
         // stacking grows. Assert the constant.
-        assert_eq!(CAP_TOTAL_PCT, 40);
+        assert_eq!(TOTAL_DISCOUNT_CAP_PCT, 40);
     }
 
     #[test]

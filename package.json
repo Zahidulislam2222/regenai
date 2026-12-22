@@ -2,7 +2,7 @@
   "name": "regenai",
   "private": true,
   "version": "0.0.0",
-  "description": "RegenAI — four-layer Shopify Plus commerce platform (storefront + custom app + Shopify Functions + data/ML). Hydrogen on Oxygen, Remix on Cloudflare Workers, Rust/WASM functions, Supabase pgvector + BigQuery + dbt.",
+  "description": "Shopify recovery storefront and Python support assistant, with merchant application and Shopify Functions integration in progress.",
   "license": "MIT",
   "author": "Zahidul Islam <muhammadzahidulislam2222@gmail.com>",
   "repository": {
@@ -10,21 +10,30 @@
     "url": "https://github.com/Zahidulislam2222/regenai.git"
   },
   "engines": {
-    "node": ">=20.18.0",
-    "npm": ">=10.0.0"
+    "node": "^22.22.2 || ^24.15.0",
+    "npm": "^12.0.2"
   },
+  "packageManager": "npm@12.0.2",
   "workspaces": [
     "packages/*"
   ],
   "scripts": {
-    "dev": "npm --workspace packages/storefront run dev",
-    "build": "npm --workspace packages/storefront run build",
+    "dev": "node scripts/run-storefront.mjs dev",
+    "build": "node scripts/run-storefront.mjs build",
+    "codegen": "node scripts/run-storefront.mjs codegen",
     "lint": "npm --workspaces --if-present run lint",
     "typecheck": "npm --workspaces --if-present run typecheck",
-    "test": "npm --workspaces --if-present run test",
-    "storefront": "npm --workspace packages/storefront run",
+    "test": "npm --workspaces --if-present run test && npm run test:catalog-seed && npm run test:build-context && npm run test:lockfile && npm run test:demo-copy && npm run test:uptime",
+    "test:catalog-seed": "node --test scripts/catalog-seed/plan.test.mjs scripts/catalog-seed/publish.test.mjs",
+    "test:build-context": "node --test scripts/prepare-hydrogen-context.test.mjs",
+    "test:lockfile": "node --test scripts/lockfile-integrity.test.mjs",
+    "test:uptime": "node --test scripts/uptime-probe.test.mjs",
+    "test:demo-copy": "node --test scripts/compliance-lint.test.mjs && node scripts/compliance-lint.mjs",
+    "storefront": "node scripts/run-storefront.mjs",
     "ui": "npm --workspace packages/ui run",
-    "postinstall": "node ./scripts/rebuild-native.mjs"
+    "dev:frontend": "npm --workspace packages/storefront run dev:frontend",
+    "build:frontend": "npm --workspace packages/storefront run build:frontend",
+    "typecheck:frontend": "npm --workspace packages/storefront run typecheck:frontend"
   },
   "optionalDependencies": {
     "@ast-grep/napi-linux-x64-gnu": "0.33.0",
@@ -34,10 +43,27 @@
     "lightningcss-linux-x64-gnu": "1.32.0"
   },
   "devDependencies": {
-    "typescript": "^5.6.3"
+    "happy-dom": "^21.0.4",
+    "typescript": "^5.6.3",
+    "vite": "^6.4.6"
+  },
+  "overrides": {
+    "miniflare@4": {
+      "sharp": "0.35.5",
+      "undici": "7.30.5",
+      "ws": "8.23.4"
+    },
+    "source-map-js": "1.2.2",
+    "shell-quote": "1.11.0",
+    "@react-router/fs-routes": {
+      "brace-expansion": "2.1.7"
+    },
+    "@graphql-codegen/plugin-helpers": {
+      "lodash": "4.18.1"
+    }
   },
   "volta": {
-    "node": "20.18.0",
-    "npm": "10.9.0"
+    "node": "24.20.0",
+    "npm": "12.0.2"
   }
 }

@@ -1,0 +1,66 @@
+name: Uptime check
+
+# Runs outside the server it watches. A failure opens one issue assigned to the repository owner, and
+# GitHub also emails whoever owns the schedule about the failed run; recovery closes the issue. GitHub may start scheduled runs late or skip some.
+on:
+  schedule:
+    - cron: '7,17,27,37,47,57 * * * *'
+  workflow_dispatch:
+    inputs:
+      origin:
+        description: 'Leave empty for the live site. Another address uses its own test alert.'
+        required: false
+  # Proves a change to the check itself; it uses the test alert.
+  pull_request:
+    paths:
+      - '.github/workflows/uptime.yml'
+      - '.github/scripts/uptime-probe.mjs'
+
+env:
+  LIVE_ORIGIN: https://regenai.zahidul-islam.com
+
+permissions:
+  contents: read
+  issues: write
+
+# A manual or pull request run must not push a waiting scheduled check out of the queue.
+concurrency:
+  group: uptime-${{ github.event_name }}
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+      - name: Check the live site
+        id: probe
+        continue-on-error: true
+        env:
+          UPTIME_ORIGIN: ${{ inputs.origin || env.LIVE_ORIGIN }}
+        run: node .github/scripts/uptime-probe.mjs
+      - name: Open or close the alert
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          OUTCOME: ${{ steps.probe.outcome }}
+          REPORT: ${{ steps.probe.outputs.report }}
+          CUSTOM_ORIGIN: ${{ inputs.origin }}
+          EVENT: ${{ github.event_name }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          title='uptime alert: the live site is not answering correctly'
+          # A check of another address or of a pull request must neither open nor close the real alert.
+          if [ -n "$CUSTOM_ORIGIN" ] || [ "$EVENT" = pull_request ]; then title='uptime alert test: another address is not answering correctly'; fi
+          open="$(gh issue list --state open --author "github-actions[bot]" --limit 100 --json number,title \
+            | TITLE="$title" jq -r '[.[] | select(.title == env.TITLE)][0].number // empty')"
+          if [ "$OUTCOME" != success ]; then
+            body="$(printf '%s\n\n%s\n' "$REPORT" "$RUN_URL")"
+            if [ -z "$open" ]; then gh issue create --title "$title" --body "$body" --assignee "$GITHUB_REPOSITORY_OWNER"; fi
+            exit 1
+          elif [ -n "$open" ]; then
+            gh issue close "$open" --comment "$(printf 'the site answers correctly again.\n\n%s' "$RUN_URL")"
+          fi

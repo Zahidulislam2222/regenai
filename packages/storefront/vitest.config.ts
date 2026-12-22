@@ -8,10 +8,17 @@ export default defineConfig({
     },
   },
   test: {
+    // Bound process startup and memory; larger runners can override with --maxWorkers.
+    maxWorkers: 2,
     include: ['app/**/*.{test,spec}.{ts,tsx}', 'tests/unit/**/*.{test,spec}.{ts,tsx}'],
     environment: 'happy-dom',
     globals: true,
     setupFiles: ['./tests/setup.ts'],
+    server: {
+      deps: {
+        inline: ['@shopify/hydrogen', 'react-router'],
+      },
+    },
     coverage: {
       provider: 'v8',
       reporter: ['text', 'json', 'html'],

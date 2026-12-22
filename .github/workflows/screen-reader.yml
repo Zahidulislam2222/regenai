@@ -1,0 +1,59 @@
+name: Screen-reader check
+
+# Reads the live site with the real NVDA screen reader on a GitHub Windows machine.
+# It reads the released site, not a pull request, and asks the live assistant one question, which
+# can cost a small model call. So it runs only by hand, after a release.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: screen-reader
+
+permissions:
+  contents: read
+
+env:
+  SITE_ORIGIN: https://regenai.zahidul-islam.com
+  NVDA_VERSION: '2026.3'
+  NVDA_SHA256: a8a87cb823da0c62cfbae4a444ae5ae238d54dc82ad6d46d3fdb3fef082799b2
+
+jobs:
+  nvda:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {part: a, steps: '1 2 3'}
+          - {part: b, steps: '4 5 5b 6'}
+          - {part: c, steps: '7 8 9'}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'npm'
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+      - name: Install the test browser
+        run: npx playwright install chromium
+      - name: Get NVDA from its publisher and check the file
+        shell: bash
+        run: |
+          curl -fsSL -o nvda.exe "https://github.com/nvaccess/nvda/releases/download/release-${NVDA_VERSION}/nvda_${NVDA_VERSION}.exe"
+          echo "${NVDA_SHA256} *nvda.exe" | sha256sum -c -
+          ./nvda.exe --create-portable-silent --portable-path="$(cygpath -w "$RUNNER_TEMP")\\nvda"
+          ls "$RUNNER_TEMP/nvda/nvda.exe"
+      - name: Read the site
+        shell: bash
+        env:
+          STEPS: ${{ matrix.steps }}
+        run: node scripts/screen-reader/run.mjs "$RUNNER_TEMP/nvda" "$RUNNER_TEMP/speech"
+      - name: Keep what was announced
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: screen-reader-speech-${{ matrix.part }}
+          path: ${{ runner.temp }}/speech/*.*
+          retention-days: 14

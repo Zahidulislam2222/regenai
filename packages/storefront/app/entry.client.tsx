@@ -13,7 +13,7 @@ const clientEnv =
 
 initSentry(clientEnv);
 
-if (!window.location.origin.includes('webcache.googleusercontent.com')) {
+if (window.location.hostname !== 'webcache.googleusercontent.com') {
   startTransition(() => {
     // Extract nonce from existing script tags
     const existingNonce =
