@@ -1,6 +1,6 @@
 // Reads the live site with the real NVDA screen reader and checks what it says. Windows only.
 //   node scripts/screen-reader/run.mjs NVDA_PORTABLE_FOLDER OUTPUT_FOLDER
-// SITE_ORIGIN selects another site. The keyboard is used: do not run it on a computer someone is working on.
+// SITE_ORIGIN is the site to read. STEPS="1 4" runs only those steps. The keyboard is used: do not run it on a computer someone is working on.
 import {spawn} from 'node:child_process';
 import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {join, resolve} from 'node:path';
@@ -12,6 +12,10 @@ import {steps} from './steps.mjs';
 const [nvdaFolder, output] = process.argv.slice(2).map((path) => resolve(path));
 const origin = process.env.SITE_ORIGIN;
 if (!nvdaFolder || !output || !origin) throw new Error('Expected NVDA folder, output folder and SITE_ORIGIN');
+const chosen = Object.entries(steps).filter(([name]) =>
+  !process.env.STEPS || process.env.STEPS.split(' ').includes(name.split(' ')[0]));
+if (!chosen.length) throw new Error('STEPS matches no step');
+const stepLimitMs = 90_000;
 const config = join(output, 'nvda-config');
 const log = join(output, 'nvda.log');
 mkdirSync(config, {recursive: true});
@@ -71,17 +75,28 @@ try {
     if (await ask('raise') !== 'front') throw new Error('The test browser could not be brought to the front');
     await sleep(3000);
   };
-  for (const [name, step] of Object.entries(steps)) {
+  let stuck = false;
+  for (const [name, step] of chosen) {
     console.log(name);
     const problems = [];
     try {
-      await step(reader, (condition, text) => { if (!condition) problems.push(text); });
+      let timer;
+      const limit = new Promise((_, stop) => {
+        timer = setTimeout(() => {
+          stuck = true;
+          stop(new Error('the step did not finish in time; later steps were not run'));
+        }, stepLimitMs);
+      });
+      const work = step(reader, (condition, text) => { if (!condition) problems.push(text); });
+      await Promise.race([work, limit]).finally(() => clearTimeout(timer));
     } catch (error) {
       problems.push(error.message.split('\n')[0]);
     }
     failed += problems.length ? 1 : 0;
     console.log(problems.length ? `  FAIL: ${problems.join('; ')}` : '  PASS');
     report.push({step: name, problems});
+    // The late step still presses keys, so nothing after it could be trusted.
+    if (stuck) break;
   }
 } finally {
   await browser.close();
@@ -91,5 +106,5 @@ try {
   await sleep(2000);
   nvda.kill();
 }
-console.log(failed ? `${failed} of ${Object.keys(steps).length} steps failed` : 'All steps passed');
+console.log(failed ? `${failed} of ${chosen.length} steps failed` : 'All steps passed');
 process.exit(failed ? 1 : 0);

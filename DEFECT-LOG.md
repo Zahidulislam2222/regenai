@@ -2,6 +2,7 @@
 
 | Escaped defect | Gate that should have caught it | Gate added? |
 |---|---|---|
+| Shopify's real uninstall and privacy messages would never have arrived: their short addresses were appended to the app's start address and ended in a 404. Signed test messages sent straight to the right address had passed, and a test even demanded the short form. | A real uninstall on the test store before calling the webhook work verified. | Yes: full addresses, and a test that each one is a full address with an existing route. |
 | A live action held for reconciliation could not be closed: the guide told the owner to reconcile, but no button, route or command existed, so the order stayed locked for good. In the code since October; found by the handover test on 2026-12-22. | Walking through each end state of the approval flow as the owner, not only the successful one. | Yes: an owner step with two outcomes, tests for each, and a browser check. A saved receipt rules out a second attempt. |
 | Both browser jobs failed although nothing had changed: GitHub moved `ubuntu-latest` to a release the installed Playwright does not support. | A fixed runner version for jobs that install a browser. | Yes: the three browser jobs name their runner version. |
 | `npm test` waited for file changes in a terminal and never reached the later test groups. CI hid it, because there the same command ends by itself. | Running the documented command the way a new developer does. | Yes: the script runs once; found by the handover test. |

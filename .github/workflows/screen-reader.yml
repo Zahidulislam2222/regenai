@@ -21,7 +21,14 @@ jobs:
   nvda:
     if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: windows-2025
-    timeout-minutes: 25
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {part: a, steps: '1 2 3'}
+          - {part: b, steps: '4 5 6'}
+          - {part: c, steps: '7 8 9'}
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
@@ -41,11 +48,13 @@ jobs:
           ls "$RUNNER_TEMP/nvda/nvda.exe"
       - name: Read the site
         shell: bash
+        env:
+          STEPS: ${{ matrix.steps }}
         run: node scripts/screen-reader/run.mjs "$RUNNER_TEMP/nvda" "$RUNNER_TEMP/speech"
       - name: Keep what was announced
         if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: screen-reader-speech
+          name: screen-reader-speech-${{ matrix.part }}
           path: ${{ runner.temp }}/speech/*.*
           retention-days: 14

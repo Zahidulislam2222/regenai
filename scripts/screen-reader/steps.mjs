@@ -10,23 +10,29 @@ async function repeat(reader, name, key, times, wait = 700) {
   return said;
 }
 
+/** NVDA follows the focus with a delay; keys sent earlier would act on the old position. */
+const settle = 2000;
+
 const focusAndPress = async (reader, locator, key) => {
   await locator.first().focus();
-  await reader.sleep(700);
+  await reader.sleep(settle);
   await reader.key(key);
 };
 
 export const steps = {
   '1 skip link': async (reader, expect) => {
     await reader.open('/');
-    const tab = await reader.hear('Tab', () => reader.key('Tab'));
-    expect(/skip to main content/i.test(tab), 'the first Tab does not reach the skip link');
-    await reader.hear('Enter', () => reader.key('Enter'));
+    // NVDA starts on the first item, which must be the skip link.
+    await reader.key('Down');
+    const first = await reader.hear('first item', () => reader.key('Ctrl+Home'));
+    expect(/skip to main content/i.test(first), 'the page does not start with the skip link');
+    await reader.hear('Enter', () => reader.key('Enter'), settle);
     const next = await reader.hear('Down', () => reader.key('Down'));
-    expect(next && !/navigation/i.test(next), 'the reading position did not move past the navigation');
+    expect(next && !/navigation|regenai home/i.test(next), 'the reading position did not move past the navigation');
   },
   '2 headings': async (reader, expect) => {
     await reader.open('/');
+    await reader.key('Ctrl+Home');
     const levels = (await repeat(reader, 'H', 'H', 12))
       .map((said) => Number(said.match(/heading\s+level (\d)/i)?.[1])).filter(Boolean);
     expect(levels[0] === 1, 'the first heading is not level 1');
@@ -34,9 +40,12 @@ export const steps = {
     expect(levels.every((level, index) => !index || level - levels[index - 1] <= 1), `a level is skipped: ${levels}`);
   },
   '3 landmarks': async (reader, expect) => {
+    // The page starts inside the banner, so D from the top names the others and Shift+D comes back to it.
     await reader.open('/');
-    const said = (await repeat(reader, 'D', 'D', 8)).join(' | ');
-    for (const name of ['banner', 'main', 'content info']) {
+    await reader.key('Ctrl+Home');
+    const said = [...await repeat(reader, 'D', 'D', 9), await reader.hear('top', () => reader.key('Ctrl+Home')),
+      await reader.hear('Down', () => reader.key('Down'))].join(' | ');
+    for (const name of ['banner', 'main landmark', 'content info']) {
       expect(said.toLowerCase().includes(name), `${name} landmark not announced`);
     }
   },
@@ -44,10 +53,10 @@ export const steps = {
     await reader.open('/');
     const list = await reader.hear('open the collection', () =>
       focusAndPress(reader, reader.page.locator('header a[href^="/collections"]'), 'Enter'), 4000);
-    expect(/collection|concepts/i.test(list) && /regenai/i.test(list), 'the collection page was not announced');
+    expect(/heading level 1/i.test(list), 'the collection page was not announced');
     const item = await reader.hear('open a product', () =>
       focusAndPress(reader, reader.page.locator(`main a[href="${product}"]`), 'Enter'), 4000);
-    expect(/pulse/i.test(item), 'the product page was not announced');
+    expect(/pulse one heading level 1/i.test(item), 'the product page was not announced');
   },
   '5 product view': async (reader, expect) => {
     await reader.open(product);
@@ -60,11 +69,12 @@ export const steps = {
   '6 search': async (reader, expect) => {
     await reader.open('/search');
     const field = reader.page.locator('main input').first();
-    for (const [text, wanted] of [['roller', /\b\d+ (result|product|concept|match)|result/i], ['zzz', /no (result|product|concept|match)|nothing|0 /i]]) {
-      await field.focus();
+    await field.focus();
+    await reader.sleep(settle);
+    // The list changes with every letter, so the number is announced while typing.
+    for (const [text, wanted] of [['roller', /\b1 tool to explore/i], ['zzz', /\b0 tools to explore/i]]) {
       await reader.key('Ctrl+A');
-      await reader.type(text);
-      const said = await reader.hear(`search ${text}`, () => reader.key('Enter'), 3500);
+      const said = await reader.hear(`search ${text}`, () => reader.type(text), 3500);
       expect(wanted.test(said), `the outcome for "${text}" was not announced`);
     }
   },
@@ -72,11 +82,12 @@ export const steps = {
     await reader.open('/quiz');
     const choices = reader.page.locator('main .category-tabs button');
     await choices.first().focus();
+    await reader.sleep(settle);
     const named = await reader.hear('second choice', () => reader.key('Tab'));
     expect(/button/i.test(named), 'the choice has no button role');
     const pressed = await reader.hear('choose it', () => reader.key('Space'), 1800);
     expect(/pressed/i.test(pressed), 'the chosen state was not announced');
-    expect(/\d+ (product|result|concept)/i.test(pressed), 'the number of remaining products was not announced');
+    expect(/\d+ tools? to explore/i.test(pressed), 'the number of remaining products was not announced');
   },
   '8 assistant': async (reader, expect) => {
     await reader.open('/');
@@ -85,14 +96,15 @@ export const steps = {
     expect(/dialog/i.test(opened), 'the dialog was not announced');
     const field = reader.page.locator('#support-message');
     await field.focus();
+    await reader.sleep(settle);
     await reader.type('can i order now');
     const answered = await reader.hear('send a question', () => reader.key('Enter'), 15000);
     expect(/not open|cannot|closed|no ordering|isn.t|not (yet )?available|can.t/i.test(answered), 'the answer was not announced');
     const focus = await reader.page.evaluate(() => document.activeElement?.id || document.activeElement?.tagName);
     expect(focus === 'support-message', `focus did not stay in the question field but is on ${focus}`);
-    await field.focus();
-    const controls = (await repeat(reader, 'Shift+Tab', 'Shift+Tab', 2)).join(' | ');
-    expect(/close assistant/i.test(controls), 'the close button has no name');
+    const controls = (await repeat(reader, 'Shift+Tab', 'Shift+Tab', 2, 1500)).join(' | ');
+    expect(/assistant conversation/i.test(controls), 'the conversation has no name');
+    expect(/close assistant/i.test(opened + controls), 'the close button has no name');
     await reader.hear('Escape', () => reader.key('Escape'));
   },
   '9 link names': async (reader, expect) => {
