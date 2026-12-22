@@ -9,9 +9,9 @@ const links = [
 
 export function AccountNav() {
   return (
-    <nav className="mt-6" aria-label={accountCopy.navigation.label}>
-      <ul className="flex flex-wrap gap-x-6 gap-y-2">{links.map(([to, label]) => (
-        <li key={to}><NavLink to={to} end className="inline-block py-2 underline underline-offset-4 aria-[current=page]:font-semibold">
+    <nav className="account-nav" aria-label={accountCopy.navigation.label}>
+      <ul>{links.map(([to, label]) => (
+        <li key={to}><NavLink to={to} end className="account-link">
           {label}</NavLink></li>
       ))}</ul>
     </nav>

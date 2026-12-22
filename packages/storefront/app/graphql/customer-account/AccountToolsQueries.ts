@@ -1,5 +1,11 @@
 // The Customer Account API only ever returns the signed-in customer's own data.
 // https://shopify.dev/docs/api/customer/latest
+export const CUSTOMER_ID_QUERY = `#graphql
+  query CustomerId {
+    customer { id }
+  }
+` as const;
+
 export const CUSTOMER_ADDRESSES_QUERY = `#graphql
   query CustomerAddresses($first: Int!) {
     customer {
@@ -60,7 +66,7 @@ export const CUSTOMER_EXPORT_PROFILE_QUERY = `#graphql
 ` as const;
 
 export const CUSTOMER_EXPORT_ORDERS_QUERY = `#graphql
-  query CustomerExportOrders($first: Int!, $after: String) {
+  query CustomerExportOrders($first: Int!, $after: String, $lineItems: Int!) {
     customer {
       orders(first: $first, after: $after, sortKey: PROCESSED_AT, reverse: true) {
         nodes {
@@ -68,7 +74,7 @@ export const CUSTOMER_EXPORT_ORDERS_QUERY = `#graphql
           totalPrice { amount currencyCode }
           totalRefunded { amount currencyCode }
           shippingAddress { formatted }
-          lineItems(first: 50) {
+          lineItems(first: $lineItems) {
             nodes { title quantity price { amount currencyCode } }
             pageInfo { hasNextPage }
           }

@@ -1,3 +1,4 @@
+import {formatMoney} from '~/lib/format-money';
 import type {StorefrontSettings} from './settings.server';
 
 export function requireCustomerAccountEnabled(
@@ -43,14 +44,8 @@ function toAccountOrder(value: unknown, locale: string): AccountOrder | null {
       typeof node.processedAt !== 'string' || typeof price.amount !== 'string' ||
       typeof price.currencyCode !== 'string') return null;
   const processed = new Date(node.processedAt);
-  const amount = Number(price.amount);
-  if (Number.isNaN(processed.getTime()) || !Number.isFinite(amount)) return null;
-  let total: string;
-  try {
-    total = new Intl.NumberFormat(locale, {style: 'currency', currency: price.currencyCode}).format(amount);
-  } catch {
-    return null;
-  }
+  const total = formatMoney({amount: price.amount, currencyCode: price.currencyCode}, locale);
+  if (Number.isNaN(processed.getTime()) || total === null) return null;
   return {
     id: node.id,
     name: node.name,

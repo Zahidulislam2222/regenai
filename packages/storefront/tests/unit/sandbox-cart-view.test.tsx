@@ -1,7 +1,9 @@
-import {render, screen, cleanup} from '@testing-library/react';
+import {act, cleanup, fireEvent, render, screen} from '@testing-library/react';
+import {useState} from 'react';
 import {createRoutesStub} from 'react-router';
 import {afterEach, describe, expect, it} from 'vitest';
 import {ShopifySandboxCartView} from '../../app/features/recovery/ShopifySandboxCartView';
+import {accountCopy} from '../../app/content/account';
 import {editorial} from '../../app/content/recovery-editorial';
 
 const cartLine = (id: string, title: string) => ({
@@ -27,7 +29,7 @@ describe('sandbox cart view', () => {
   it('offers checkout and no notice for a normal cart', async () => {
     show({checkoutUrl: 'https://checkout.example.test/c'});
     expect(await screen.findByRole('link', {name: /open test checkout/i})).toBeTruthy();
-    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.getAllByRole('status').every((region) => region.textContent === '')).toBe(true);
     expect(screen.getAllByRole('group')).toHaveLength(2);
   });
 
@@ -44,12 +46,43 @@ describe('sandbox cart view', () => {
 
   it('explains an over-limit cart and a cleared cart', async () => {
     show({notice: 'over-limit'});
-    expect((await screen.findByRole('status')).textContent).toBe(editorial.ui.shopifyCartOverLimitNotice);
+    expect((await screen.findAllByRole('status'))[0].textContent).toBe(editorial.ui.shopifyCartOverLimitNotice);
     // The way out of an over-limit cart is the decrease control, so it must be offered.
     expect(screen.getAllByRole('group')).toHaveLength(2);
     cleanup();
     show({cart: null, notice: 'reset'});
     expect((await screen.findByRole('status')).textContent).toBe(editorial.ui.shopifyCartResetNotice);
     expect(screen.getByText(editorial.ui.shopifyCartEmpty)).toBeTruthy();
+  });
+
+  it('explains a refused change without hiding the cart or its checkout', async () => {
+    show({message: 'changed', checkoutUrl: 'https://checkout.example.test/c'});
+    expect((await screen.findAllByRole('status'))[0].textContent).toBe(editorial.ui.shopifyCartMessageChanged);
+    expect(screen.getByRole('link', {name: /open test checkout/i})).toBeTruthy();
+  });
+
+  it('says a gift note is saved only while the box shows the saved text', async () => {
+    show({cart: {...cart, note: 'Hello'} as never});
+    const box = await screen.findByLabelText(accountCopy.giftNote.label);
+    expect(screen.getByText(accountCopy.giftNote.saved)).toBeTruthy();
+    fireEvent.change(box, {target: {value: 'Hello again'}});
+    expect(screen.queryByText(accountCopy.giftNote.saved)).toBeNull();
+  });
+
+  it('moves focus to the heading when a line disappears', async () => {
+    const view = (nodes: unknown[]) => <ShopifySandboxCartView cart={{...cart, lines: {nodes}} as never}
+      checkoutUrl={null} maxLineQuantity={4} maxTotalQuantity={12} maxNoteLength={250} />;
+    let shrink = () => undefined as void;
+    function Page() {
+      const [nodes, setNodes] = useState<unknown[]>(cart.lines.nodes);
+      shrink = () => setNodes(cart.lines.nodes.slice(1));
+      return view(nodes);
+    }
+    const Stub = createRoutesStub([{path: '/cart', Component: Page}]);
+    render(<Stub initialEntries={['/cart']} />);
+    const heading = await screen.findByRole('heading', {level: 1});
+    expect(document.activeElement).not.toBe(heading);
+    act(() => shrink());
+    expect(document.activeElement).toBe(heading);
   });
 });

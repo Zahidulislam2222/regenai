@@ -57,7 +57,9 @@ function AddressForm({address, values, errors, busy}: {
 }) {
   const prefix = address ? 'edit' : 'new';
   return (
-    <Form method="post" action={PATH} className="mt-5 grid gap-5" noValidate>
+    <Form method="post" className="account-form"
+      // The address in the URL keeps the edit form open when the server answers without JavaScript.
+      action={address ? `${PATH}?${new URLSearchParams({edit: address.id})}` : PATH} noValidate>
       <input type="hidden" name="intent" value={address ? 'update' : 'create'} />
       {address && <input type="hidden" name="addressId" value={address.id} />}
       <p>{copy.required}</p>
@@ -66,19 +68,19 @@ function AddressForm({address, values, errors, busy}: {
         const described = [rule.hint && `${id}-hint`, errors[name] && `${id}-error`].filter(Boolean).join(' ');
         return (
           <div key={name}>
-            <label htmlFor={id} className="block font-medium">{rule.label}{rule.required && <span aria-hidden="true"> *</span>}</label>
-            {rule.hint && <p id={`${id}-hint`} className="text-sm">{rule.hint}</p>}
-            <input id={id} name={name} type="text" className="mt-1 w-full rounded border px-3 py-2"
+            <label htmlFor={id}>{rule.label}{rule.required && <span aria-hidden="true"> *</span>}</label>
+            {rule.hint && <p id={`${id}-hint`} className="account-hint">{rule.hint}</p>}
+            <input id={id} name={name} type="text"
               defaultValue={values?.[name] ?? address?.values[name] ?? ''} autoComplete={rule.autoComplete}
               maxLength={rule.maxLength} aria-required={rule.required || undefined}
               aria-invalid={errors[name] ? true : undefined} aria-describedby={described || undefined} />
-            {errors[name] && <p id={`${id}-error`} className="mt-1 text-sm">{errors[name]}</p>}
+            {errors[name] && <p id={`${id}-error`} className="account-error">{errors[name]}</p>}
           </div>
         );
       })}
-      <p className="flex flex-wrap gap-4">
-        <button type="submit" disabled={busy} className="rounded border px-5 py-3">{copy.save}</button>
-        {address && <Link to={PATH} className="px-2 py-3 underline">{copy.cancel}</Link>}
+      <p className="account-actions">
+        <button type="submit" disabled={busy} className="button">{copy.save}</button>
+        {address && <Link to={PATH} className="account-link">{copy.cancel}</Link>}
       </p>
     </Form>
   );
@@ -91,7 +93,7 @@ function AddressAction({id, intent, label, name, busy}: {
     <Form method="post" action={PATH}>
       <input type="hidden" name="intent" value={intent} />
       <input type="hidden" name="addressId" value={id} />
-      <button type="submit" disabled={busy} className="py-2 underline" aria-label={`${label}: ${name}`}>{label}</button>
+      <button type="submit" disabled={busy} className="account-link" aria-label={`${label}: ${name}`}>{label}</button>
     </Form>
   );
 }
@@ -110,36 +112,36 @@ export default function AddressesRoute() {
   const fieldErrors = addressFields.filter(([name]) => failed?.errors[name]);
   const prefix = failed?.intent === 'update' ? 'edit' : 'new';
   return (
-    <section className="mx-auto max-w-2xl px-6 py-20" aria-labelledby="addresses-title">
+    <section className="page narrow account" aria-labelledby="addresses-title">
       <p className="eyebrow">Development store</p>
-      <h1 id="addresses-title" className="mt-4 text-4xl font-semibold">{copy.title}</h1>
+      <h1 id="addresses-title">{copy.title}</h1>
       <AccountNav />
-      <p className="mt-5">{copy.intro}</p>
-      {notice && !failed && <p className="mt-5" role="status">{copy.notices[notice]}</p>}
+      <p>{copy.intro}</p>
+      {notice && !failed && <p role="status">{copy.notices[notice]}</p>}
       {failed && (
-        <div ref={summary} tabIndex={-1} role="alert" className="mt-5 rounded border p-4">
-          <h2 className="font-semibold">{copy.errorHeading}</h2>
+        <div ref={summary} tabIndex={-1} role="alert" className="account-errors">
+          <h2>{copy.errorHeading}</h2>
           {failed.message && <p>{failed.message}</p>}
-          {fieldErrors.length > 0 && <ul className="list-disc pl-5">{fieldErrors.map(([name]) => (
-            <li key={name}><a className="underline" href={`#${prefix}-${name}`}>{failed.errors[name]}</a></li>
+          {fieldErrors.length > 0 && <ul>{fieldErrors.map(([name]) => (
+            <li key={name}><a href={`#${prefix}-${name}`}>{failed.errors[name]}</a></li>
           ))}</ul>}
         </div>
       )}
-      {addresses.state === 'unavailable' ? <p className="mt-8" role="status">{copy.unavailable}</p> : <>
-        {saved.length === 0 && <p className="mt-8">{copy.empty}</p>}
-        <ul className="mt-8 grid gap-8">{saved.map((address) => {
+      {addresses.state === 'unavailable' ? <p role="status">{copy.unavailable}</p> : <>
+        {saved.length === 0 && <p>{copy.empty}</p>}
+        <ul className="account-addresses">{saved.map((address) => {
           const name = address.formatted[0] ?? address.values.address1;
           return (
-            <li key={address.id} className="border-t pt-5">
-              {address.isDefault && <p className="font-semibold">{copy.defaultBadge}</p>}
-              <address className="whitespace-pre-line break-words not-italic">{address.formatted.join('\n')}</address>
-              <div className="mt-2 flex flex-wrap items-start gap-x-6">
-                <Link to={`${PATH}?${new URLSearchParams({edit: address.id})}`} className="py-2 underline"
+            <li key={address.id}>
+              {address.isDefault && <p className="account-badge">{copy.defaultBadge}</p>}
+              <address>{address.formatted.join('\n')}</address>
+              <div className="account-actions">
+                <Link to={`${PATH}?${new URLSearchParams({edit: address.id})}`} className="account-link"
                   aria-label={`${copy.edit}: ${name}`}>{copy.edit}</Link>
                 {!address.isDefault && <AddressAction id={address.id} intent="default" label={copy.makeDefault}
                   name={name} busy={busy} />}
                 <details>
-                  <summary className="cursor-pointer py-2 underline" aria-label={`${copy.remove}: ${name}`}>{copy.remove}</summary>
+                  <summary className="account-link" aria-label={`${copy.remove}: ${name}`}>{copy.remove}</summary>
                   <p>{copy.removeWarning}</p>
                   <AddressAction id={address.id} intent="delete" label={copy.removeConfirm} name={name} busy={busy} />
                 </details>
@@ -147,8 +149,8 @@ export default function AddressesRoute() {
             </li>
           );
         })}</ul>
-        {addresses.truncated && <p className="mt-5">{copy.truncated}</p>}
-        <h2 className="mt-12 text-2xl font-semibold">{current ? copy.editHeading : copy.addHeading}</h2>
+        {addresses.truncated && <p>{copy.truncated}</p>}
+        <h2>{current ? copy.editHeading : copy.addHeading}</h2>
         <AddressForm key={current?.id ?? `new-${saved.length}`} address={current} busy={busy}
           values={failed?.values ?? null} errors={failed?.errors ?? {}} />
       </>}

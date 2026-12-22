@@ -193,7 +193,10 @@ export function validateSandboxNote(value: unknown, maxLength: number): string {
   return note;
 }
 
-/** True when a signed-in customer's cart was started before they signed in. */
-export function sandboxCartNeedsCustomer(cart: unknown): boolean {
-  return !object(object(object(cart)?.buyerIdentity)?.customer)?.id;
+const cartMessages = ['reset', 'expired', 'changed', 'failed', 'unconfirmed', 'private'] as const;
+export type CartMessage = typeof cartMessages[number];
+
+export function cartMessage(request: Request): CartMessage | null {
+  const value = new URL(request.url).searchParams.get('message');
+  return cartMessages.find((item) => item === value) ?? null;
 }

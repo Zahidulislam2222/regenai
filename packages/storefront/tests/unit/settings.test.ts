@@ -30,6 +30,18 @@ describe('storefront settings boundary', () => {
     }
   });
 
+  it('bounds the account and gift note limits and keeps analytics closed', () => {
+    const settings = loadStorefrontSettings(validInput({}));
+    expect(settings.customerAccount).toMatchObject({addressListSize: 20,
+      dataExport: {pageSize: 10, maxPages: 20, lineItems: 25}});
+    expect(settings.sandboxCart.maxNoteLength).toBe(250);
+    for (const [name, bad] of [['CUSTOMER_ACCOUNT_ADDRESS_LIST_SIZE', '101'], ['CUSTOMER_ACCOUNT_EXPORT_PAGE_SIZE', '0'],
+      ['CUSTOMER_ACCOUNT_EXPORT_MAX_PAGES', '41'], ['CUSTOMER_ACCOUNT_EXPORT_LINE_ITEMS', '51'],
+      ['SANDBOX_CART_NOTE_MAX_LENGTH', '1001'], ['ANALYTICS_ENABLED', 'true']]) {
+      expect(() => loadStorefrontSettings(validInput({[name]: bad}))).toThrow(`Invalid or missing setting: ${name}`);
+    }
+  });
+
   it('requires an explicit catalog source in production', () => {
     const production = {NODE_ENV: 'production', LOCAL_DEVELOPMENT: 'false',
       PUBLIC_CANONICAL_ORIGIN: 'https://shop.example.test'};

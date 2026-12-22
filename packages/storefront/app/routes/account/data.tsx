@@ -24,19 +24,19 @@ export async function loader({context}: Route.LoaderArgs) {
 
 export default function AccountDataRoute() {
   return (
-    <section className="mx-auto max-w-2xl px-6 py-20" aria-labelledby="data-title">
+    <section className="page narrow account" aria-labelledby="data-title">
       <p className="eyebrow">Development store</p>
-      <h1 id="data-title" className="mt-4 text-4xl font-semibold">{copy.title}</h1>
+      <h1 id="data-title">{copy.title}</h1>
       <AccountNav />
-      <h2 className="mt-10 text-2xl font-semibold">{copy.exportHeading}</h2>
-      <p className="mt-3">{copy.exportBody}</p>
+      <h2>{copy.exportHeading}</h2>
+      <p>{copy.exportBody}</p>
       {/* A plain link: the browser must handle the file, not the client router. */}
-      <a href="/account/data/export" className="mt-5 inline-block rounded border px-5 py-3">{copy.exportAction}</a>
-      <h2 className="mt-10 text-2xl font-semibold">{copy.deleteHeading}</h2>
-      <p className="mt-3">{copy.deleteBody}</p>
-      <Link to="/contact" className="mt-5 inline-block underline">{copy.deleteAction}</Link>
-      <h2 className="mt-10 text-2xl font-semibold">{copy.browserHeading}</h2>
-      <p className="mt-3">{copy.browserBody}</p>
+      <a href="/account/data/export" className="button">{copy.exportAction}</a>
+      <h2>{copy.deleteHeading}</h2>
+      <p>{copy.deleteBody}</p>
+      <Link to="/contact" className="account-link">{copy.deleteAction}</Link>
+      <h2>{copy.browserHeading}</h2>
+      <p>{copy.browserBody}</p>
     </section>
   );
 }

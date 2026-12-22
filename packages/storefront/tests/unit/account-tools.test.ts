@@ -106,7 +106,7 @@ describe('changing addresses', () => {
       const mutate = answer instanceof Error ? vi.fn().mockRejectedValue(answer) : vi.fn().mockResolvedValue(answer);
       const failed = vi.fn();
       expect(await changeAddress(client({mutate}), form({intent: 'delete', addressId: ADDRESS}), failed))
-        .toMatchObject({ok: false, message: accountCopy.addresses.failed});
+        .toMatchObject({ok: false, message: accountCopy.addresses.unconfirmed});
       expect(failed).toHaveBeenCalledOnce();
     });
 
@@ -125,20 +125,20 @@ describe('data export', () => {
   const orders = (next: string | null, lineMore = false) => ({data: {customer: {orders: {
     nodes: [{id: `o-${next}`, lineItems: {nodes: [], pageInfo: {hasNextPage: lineMore}}}],
     pageInfo: {hasNextPage: next !== null, endCursor: next}}}}});
-  const limits = {pageSize: 1, maxPages: 2};
+  const limits = {pageSize: 1, maxPages: 2, lineItems: 5};
 
   it('follows pages and says when something was left out', async () => {
     const all = client({query: vi.fn().mockResolvedValueOnce(profile()).mockResolvedValueOnce(orders('n1'))
       .mockResolvedValueOnce(orders(null))});
-    expect(await collectCustomerData(all, limits)).toMatchObject({complete: true, orders: [{id: 'o-n1'}, {id: 'o-null'}]});
-    expect(all.query.mock.calls[2][1]).toEqual({variables: {first: 1, after: 'n1'}});
+    expect(await collectCustomerData(all, limits)).toMatchObject({allRecordsIncluded: true, orders: [{id: 'o-n1'}, {id: 'o-null'}]});
+    expect(all.query.mock.calls[2][1]).toEqual({variables: {first: 1, after: 'n1', lineItems: 5}});
 
     const cut = client({query: vi.fn().mockResolvedValueOnce(profile()).mockResolvedValue(orders('more'))});
-    expect(await collectCustomerData(cut, limits)).toMatchObject({complete: false});
+    expect(await collectCustomerData(cut, limits)).toMatchObject({allRecordsIncluded: false});
     expect(cut.query).toHaveBeenCalledTimes(3);
     for (const parts of [[profile(true), orders(null)], [profile(), orders(null, true)]]) {
       const query = vi.fn().mockResolvedValueOnce(parts[0]).mockResolvedValueOnce(parts[1]);
-      expect(await collectCustomerData(client({query}), limits)).toMatchObject({complete: false});
+      expect(await collectCustomerData(client({query}), limits)).toMatchObject({allRecordsIncluded: false});
     }
   });
 
@@ -151,7 +151,7 @@ describe('data export', () => {
 describe('routes', () => {
   beforeEach(() => vi.spyOn(console, 'error').mockImplementation(() => undefined));
   const context = (account: unknown, enabled = true) => ({customerAccount: account, settings: {canonicalOrigin: origin,
-    customerAccount: {enabled, addressListSize: 5, dataExport: {pageSize: 1, maxPages: 1}}}});
+    customerAccount: {enabled, addressListSize: 5, dataExport: {pageSize: 1, maxPages: 1, lineItems: 5}}}});
   const post = (requestOrigin: string, values: Record<string, string>) => ({method: 'POST',
     headers: {get: () => requestOrigin}, formData: async () => form(values)});
   const get = new Request(`${origin}/account/addresses`);
@@ -190,7 +190,7 @@ describe('routes', () => {
     const good = await exportLoader({context: context(client({query}))} as never);
     expect(good.headers.get('Cache-Control')).toBe('private, no-store');
     expect(good.headers.get('Content-Disposition')).toContain('attachment');
-    expect(await good.json()).toMatchObject({complete: true, notice: null});
+    expect(await good.json()).toMatchObject({allRecordsIncluded: true, notice: null});
     const bad = await exportLoader({context: context(client({query: vi.fn().mockRejectedValue(new Error('x'))}))} as never);
     expect(bad.status).toBe(503);
     expect(await bad.text()).toBe(accountCopy.data.exportUnavailable);

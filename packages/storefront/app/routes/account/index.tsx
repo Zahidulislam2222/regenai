@@ -35,24 +35,24 @@ export async function loader({context}: Route.LoaderArgs) {
 function OrderList({orders}: {orders: AccountOrders}) {
   const ui = editorial.ui;
   return (
-    <section className="mt-10" aria-labelledby="account-orders-title">
-      <h2 id="account-orders-title" className="text-2xl font-semibold">{ui.accountOrdersHeading}</h2>
-      <p className="mt-3">{ui.accountOrdersIntro}</p>
-      {orders.state === 'unavailable' ? <p className="mt-5" role="status">{ui.accountOrdersUnavailable}</p>
-        : orders.orders.length === 0 ? <p className="mt-5">{ui.accountOrdersEmpty}</p> : (
-          <table className="mt-5 w-full text-left" aria-labelledby="account-orders-title">
+    <section aria-labelledby="account-orders-title">
+      <h2 id="account-orders-title">{ui.accountOrdersHeading}</h2>
+      <p>{ui.accountOrdersIntro}</p>
+      {orders.state === 'unavailable' ? <p role="status">{ui.accountOrdersUnavailable}</p>
+        : orders.orders.length === 0 ? <p>{ui.accountOrdersEmpty}</p> : (
+          <table aria-labelledby="account-orders-title">
             <thead><tr>
-              <th scope="col" className="py-2 pr-4">{ui.accountOrderColumnOrder}</th>
-              <th scope="col" className="py-2 pr-4">{ui.accountOrderColumnDate}</th>
-              <th scope="col" className="py-2 pr-4">{ui.accountOrderColumnStatus}</th>
-              <th scope="col" className="py-2">{ui.accountOrderColumnTotal}</th>
+              <th scope="col">{ui.accountOrderColumnOrder}</th>
+              <th scope="col">{ui.accountOrderColumnDate}</th>
+              <th scope="col">{ui.accountOrderColumnStatus}</th>
+              <th scope="col">{ui.accountOrderColumnTotal}</th>
             </tr></thead>
             <tbody>{orders.orders.map((order) => (
               <tr key={order.id}>
-                <th scope="row" className="py-2 pr-4 font-normal">{order.name}</th>
-                <td className="py-2 pr-4"><time dateTime={order.isoDate}>{order.date}</time></td>
-                <td className="py-2 pr-4">{order.status ?? ui.accountOrderStatusUnknown}</td>
-                <td className="py-2">{order.total}</td>
+                <th scope="row">{order.name}</th>
+                <td><time dateTime={order.isoDate}>{order.date}</time></td>
+                <td>{order.status ?? ui.accountOrderStatusUnknown}</td>
+                <td>{order.total}</td>
               </tr>
             ))}</tbody>
           </table>
@@ -64,22 +64,22 @@ function OrderList({orders}: {orders: AccountOrders}) {
 export default function AccountRoute() {
   const {isLoggedIn, orders} = useLoaderData<typeof loader>();
   return (
-    <section className="mx-auto max-w-2xl px-6 py-20" aria-labelledby="account-title">
+    <section className="page narrow account" aria-labelledby="account-title">
       <p className="eyebrow">Development store</p>
-      <h1 id="account-title" className="mt-4 text-4xl font-semibold">Account</h1>
+      <h1 id="account-title">Account</h1>
       {isLoggedIn ? (
         <>
           <AccountNav />
-          <p className="mt-5">You are signed in to the RegenAI development store.</p>
+          <p>You are signed in to the RegenAI development store.</p>
           {orders && <OrderList orders={orders} />}
-          <Form method="post" action="/account/logout" className="mt-8">
-            <button type="submit" className="rounded border px-5 py-3">Sign out</button>
+          <Form method="post" action="/account/logout">
+            <button type="submit" className="button button-outline">Sign out</button>
           </Form>
         </>
       ) : (
         <>
-          <p className="mt-5">Sign in to the RegenAI development store.</p>
-          <Link to="/account/login" className="mt-8 inline-block rounded border px-5 py-3">Sign in</Link>
+          <p>Sign in to the RegenAI development store.</p>
+          <Link to="/account/login" className="button">Sign in</Link>
         </>
       )}
     </section>

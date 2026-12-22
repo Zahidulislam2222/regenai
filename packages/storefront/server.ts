@@ -1,6 +1,7 @@
 import * as serverBuild from 'virtual:react-router/server-build';
 import {createRequestHandler} from '@shopify/hydrogen';
 import {createHydrogenRouterContext, type HydrogenExecutionContext} from '~/lib/context';
+import {protectPrivateResponse, withoutRestrictedHeaders} from '~/lib/response-policy';
 import {logSafeError} from '~/lib/safe-logger.server';
 import {blockedShopifyProxyResponse, isBlockedShopifyProxyPath} from '~/lib/shopify-proxy-guard';
 
@@ -9,10 +10,12 @@ import {blockedShopifyProxyResponse, isBlockedShopifyProxyPath} from '~/lib/shop
  */
 export default {
   async fetch(
-    request: Request,
+    incoming: Request,
     env: Env,
     executionContext: HydrogenExecutionContext,
   ): Promise<Response> {
+    // The Node runtime applies both rules as well; repeating them changes nothing.
+    const request = withoutRestrictedHeaders(incoming);
     try {
       const hydrogenContext = await createHydrogenRouterContext(
         request,
@@ -47,7 +50,7 @@ export default {
       // Shopify admin URL redirects are not used by this storefront. The former
       // per-404 redirect lookup made one upstream query per unknown path and
       // logged raw errors, so a 404 now stays a 404.
-      return response;
+      return protectPrivateResponse(response, new URL(request.url).pathname);
     } catch {
       logSafeError('requestFailed');
       return new Response('An unexpected error occurred', {status: 500});

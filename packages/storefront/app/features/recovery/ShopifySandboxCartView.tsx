@@ -1,14 +1,14 @@
 import {CartForm, type CartReturn} from '@shopify/hydrogen';
 import {ArrowUpRight, Minus, Plus} from 'lucide-react';
+import {useEffect, useRef, useState} from 'react';
 import {Link} from 'react-router';
 import {accountCopy} from '~/content/account';
 import {editorial} from '~/content/recovery-editorial';
+import {formatMoney} from '~/lib/format-money';
+import type {CartMessage} from '~/lib/sandbox-cart.server';
 
-function amount(value: {amount: string; currencyCode: string} | null | undefined): string {
-  if (!value) return 'Price unavailable';
-  return new Intl.NumberFormat('en-US', {style: 'currency', currency: value.currencyCode})
-    .format(Number(value.amount));
-}
+const amount = (value: {amount: string; currencyCode: string} | null | undefined) =>
+  formatMoney(value) ?? editorial.ui.shopifyCartPriceUnavailable;
 
 type CartNotice = 'reset' | 'foreign' | 'over-limit' | null;
 
@@ -18,26 +18,65 @@ const noticeCopy: Record<Exclude<CartNotice, null>, string> = {
   'over-limit': editorial.ui.shopifyCartOverLimitNotice,
 };
 
-export function ShopifySandboxCartView({cart, checkoutUrl, maxLineQuantity, maxTotalQuantity, maxNoteLength, notice = null, foreignLineIds = []}: {
+const messageCopy: Record<CartMessage, string> = {
+  reset: editorial.ui.shopifyCartMessageReset,
+  expired: editorial.ui.shopifyCartMessageExpired,
+  changed: editorial.ui.shopifyCartMessageChanged,
+  failed: editorial.ui.shopifyCartMessageFailed,
+  unconfirmed: editorial.ui.shopifyCartMessageUnconfirmed,
+  private: editorial.ui.shopifyCartMessagePrivate,
+};
+
+function GiftNote({note, maxLength}: {note: string; maxLength: number}) {
+  const copy = accountCopy.giftNote;
+  const [text, setText] = useState(note);
+  return (
+    <CartForm route="/cart" action={CartForm.ACTIONS.NoteUpdate}>
+      {(fetcher) => <div className="shopify-gift-note">
+        <h2>{copy.heading}</h2>
+        <label htmlFor="gift-note">{copy.label}</label>
+        <textarea id="gift-note" name="note" rows={3} maxLength={maxLength} value={text}
+          onChange={(event) => setText(event.target.value)} aria-describedby="gift-note-hint" />
+        <p id="gift-note-hint">{copy.hint.replace('{limit}', String(maxLength))}</p>
+        <button type="submit" className="button button-outline" disabled={fetcher.state !== 'idle'}>{copy.save}</button>
+        {/* Only while the box still shows what Shopify holds. */}
+        <p role="status">{note && text === note && fetcher.state === 'idle' ? copy.saved : ''}</p>
+      </div>}
+    </CartForm>
+  );
+}
+
+export function ShopifySandboxCartView({cart, checkoutUrl, maxLineQuantity, maxTotalQuantity, maxNoteLength, notice = null, message = null, foreignLineIds = []}: {
   cart: CartReturn | null;
   checkoutUrl: string | null;
   maxLineQuantity: number;
   maxTotalQuantity: number;
   maxNoteLength: number;
   notice?: CartNotice;
+  /** What happened to the visitor's last change, when it did not go through. */
+  message?: CartMessage | null;
   foreignLineIds?: string[];
 }) {
   const lines = cart?.lines?.nodes ?? [];
+  const heading = useRef<HTMLHeadingElement>(null);
+  const previousCount = useRef(lines.length);
+  useEffect(() => {
+    // The Remove button disappears with its line, so keyboard focus needs a new home.
+    if (lines.length < previousCount.current) heading.current?.focus();
+    previousCount.current = lines.length;
+  }, [lines.length]);
+  const status = [message && messageCopy[message], notice && noticeCopy[notice]].filter(Boolean).join(' ');
   const totalQuantity = lines.reduce((sum, line) => sum + line.quantity, 0);
   return (
     <section className="page narrow">
-      <p className="eyebrow">LOCAL DEVELOPMENT STORE / TEST ORDERS ONLY</p>
-      <h1>{editorial.ui.shopifyCartHeading}</h1>
+      <p className="eyebrow">{editorial.ui.shopifyCartEyebrow}</p>
+      <h1 ref={heading} tabIndex={-1}>{editorial.ui.shopifyCartHeading}</h1>
       <p>{editorial.ui.shopifyCartDescription}</p>
-      {notice && <p role="status">{noticeCopy[notice]}</p>}
+      {/* Always mounted: a live region only announces text that changes inside it. */}
+      <p role="status">{status}</p>
       {lines.length === 0 ? (
         <div className="empty-state"><p>{editorial.ui.shopifyCartEmpty}</p>
-          <Link className="button" to="/collections/all">Explore the collection <ArrowUpRight size={18} /></Link>
+          <Link className="button" to="/collections/all">{editorial.ui.shopifyCartExplore} <ArrowUpRight size={18} /></Link>
         </div>
       ) : (
         <>
@@ -57,7 +96,7 @@ export function ShopifySandboxCartView({cart, checkoutUrl, maxLineQuantity, maxT
                     {(fetcher) => <button type="submit" aria-label={`${editorial.ui.shopifyCartDecrease} ${product?.title || editorial.ui.shopifyCartProductFallback}`}
                       disabled={line.quantity <= 1 || fetcher.state !== 'idle'}><Minus size={15} /></button>}
                   </CartForm>
-                  <span aria-label={editorial.ui.shopifyCartQuantity}>{line.quantity}</span>
+                  <span><span className="sr-only">{editorial.ui.shopifyCartQuantity} </span>{line.quantity}</span>
                   <CartForm route="/cart" action={CartForm.ACTIONS.LinesUpdate}
                     inputs={{lines: [{id: line.id, quantity: line.quantity + 1}]}}>
                     {(fetcher) => <button type="submit" aria-label={`${editorial.ui.shopifyCartIncrease} ${product?.title || editorial.ui.shopifyCartProductFallback}`}
@@ -76,20 +115,10 @@ export function ShopifySandboxCartView({cart, checkoutUrl, maxLineQuantity, maxT
             </article>;
           })}</div>
           {/* The server refuses every change except removal while a foreign line is present. */}
-          {notice !== 'foreign' && <CartForm route="/cart" action={CartForm.ACTIONS.NoteUpdate}>
-            {(fetcher) => <div className="shopify-gift-note">
-              <h2>{accountCopy.giftNote.heading}</h2>
-              <label htmlFor="gift-note">{accountCopy.giftNote.label}</label>
-              <textarea id="gift-note" name="note" rows={3} maxLength={maxNoteLength} key={cart?.note ?? ''}
-                defaultValue={cart?.note ?? ''} aria-describedby="gift-note-hint" />
-              <p id="gift-note-hint">{accountCopy.giftNote.hint.replace('{limit}', String(maxNoteLength))}</p>
-              <button type="submit" disabled={fetcher.state !== 'idle'}>{accountCopy.giftNote.save}</button>
-              {cart?.note && fetcher.state === 'idle' && <p role="status">{accountCopy.giftNote.saved}</p>}
-            </div>}
-          </CartForm>}
-          <p className="cart-total">Subtotal: {amount(cart?.cost?.subtotalAmount)}</p>
-          {checkoutUrl ? <a className="button" href={checkoutUrl} rel="noreferrer">Open test checkout <ArrowUpRight size={18} /></a>
-            : <p>Test checkout is unavailable for this cart.</p>}
+          {notice !== 'foreign' && <GiftNote key={cart?.note ?? ''} note={cart?.note ?? ''} maxLength={maxNoteLength} />}
+          <p className="cart-total">{editorial.ui.shopifyCartSubtotal}: {amount(cart?.cost?.subtotalAmount)}</p>
+          {checkoutUrl ? <a className="button" href={checkoutUrl} rel="noreferrer">{editorial.ui.shopifyCartCheckout} <ArrowUpRight size={18} /></a>
+            : <p>{editorial.ui.shopifyCartCheckoutClosed}</p>}
         </>
       )}
     </section>

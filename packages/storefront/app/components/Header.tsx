@@ -6,6 +6,7 @@ import {
   useOptimisticCart,
 } from '@shopify/hydrogen';
 import type {HeaderQuery, CartApiQueryFragment} from 'storefrontapi.generated';
+import {menuPath} from '~/lib/menu-url';
 import {useAside} from '~/components/Aside';
 
 interface HeaderProps {
@@ -71,12 +72,7 @@ export function HeaderMenu({
         if (!item.url) return null;
 
         // if the url is internal, we strip the domain
-        const url =
-          item.url.includes('myshopify.com') ||
-          item.url.includes(publicStoreDomain) ||
-          item.url.includes(primaryDomainUrl)
-            ? new URL(item.url).pathname
-            : item.url;
+        const url = menuPath(item.url, [publicStoreDomain, primaryDomainUrl]);
         return (
           <NavLink
             className="header-menu-item"

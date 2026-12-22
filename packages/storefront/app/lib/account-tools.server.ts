@@ -147,16 +147,18 @@ export async function changeAddress(
   const userErrors = Array.isArray(payload?.userErrors) ? payload.userErrors : null;
   const changed = intent === 'delete' ? payload?.deletedAddressId : payload?.customerAddress;
   if (!result.errors && userErrors?.length === 0 && changed) return {ok: true, intent};
-  if (!userErrors?.length) onFailure();
-  return {ok: false, intent, values, ...shopifyErrors(userErrors ?? [])};
+  if (userErrors?.length) return {ok: false, intent, values, ...shopifyErrors(userErrors)};
+  // No clear answer: the change may have been saved, so the visitor is told to look first.
+  onFailure();
+  return {ok: false, intent, values, errors: {}, message: accountCopy.addresses.unconfirmed};
 }
 
-export type ExportLimits = {pageSize: number; maxPages: number};
+export type ExportLimits = {pageSize: number; maxPages: number; lineItems: number};
 
 /** Everything the Customer Account API returns for this customer, or null when any part is missing. */
 export async function collectCustomerData(
   client: AccountClient, limits: ExportLimits, now: () => Date = () => new Date(),
-): Promise<{exportedAt: string; complete: boolean; profile: unknown; orders: unknown[]} | null> {
+): Promise<{exportedAt: string; allRecordsIncluded: boolean; profile: unknown; orders: unknown[]} | null> {
   const read = async (document: string, variables: Record<string, unknown>) => {
     const result = await client.query(document, {variables});
     return result.errors ? null : record(record(result.data)?.customer);
@@ -165,21 +167,21 @@ export async function collectCustomerData(
     const profile = await read(CUSTOMER_EXPORT_PROFILE_QUERY, {first: limits.pageSize});
     const addresses = record(profile?.addresses);
     if (!profile || !addresses) return null;
-    let complete = record(addresses.pageInfo)?.hasNextPage !== true;
+    let allRecordsIncluded = record(addresses.pageInfo)?.hasNextPage !== true;
     const orders: unknown[] = [];
     let after: string | null = null;
     for (let page = 0; page < limits.maxPages; page += 1) {
-      const connection = record((await read(CUSTOMER_EXPORT_ORDERS_QUERY, {first: limits.pageSize, after}))?.orders);
+      const connection = record((await read(CUSTOMER_EXPORT_ORDERS_QUERY, {first: limits.pageSize, after, lineItems: limits.lineItems}))?.orders);
       const pageInfo = record(connection?.pageInfo);
       if (!Array.isArray(connection?.nodes) || !pageInfo) return null;
       orders.push(...connection.nodes);
       if (connection.nodes.some((node) =>
-        record(record(record(node)?.lineItems)?.pageInfo)?.hasNextPage === true)) complete = false;
-      if (pageInfo.hasNextPage !== true) return {exportedAt: now().toISOString(), complete, profile, orders};
+        record(record(record(node)?.lineItems)?.pageInfo)?.hasNextPage === true)) allRecordsIncluded = false;
+      if (pageInfo.hasNextPage !== true) return {exportedAt: now().toISOString(), allRecordsIncluded, profile, orders};
       if (typeof pageInfo.endCursor !== 'string') return null;
       after = pageInfo.endCursor;
     }
-    return {exportedAt: now().toISOString(), complete: false, profile, orders};
+    return {exportedAt: now().toISOString(), allRecordsIncluded: false, profile, orders};
   } catch (error) {
     if (error instanceof Response) throw error;
     return null;

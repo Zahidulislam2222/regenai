@@ -6,6 +6,7 @@ import {getDesignCategoryHandle, site} from '~/content/recovery';
 import {ui} from '~/content/recovery-ui';
 import {editorial} from '~/content/recovery-editorial';
 import {CategoryExplore, HomeQuestions, JournalFeature} from './Editorial';
+import {formatMoney} from '~/lib/format-money';
 import type {ConceptEditorial, Recommendation} from '~/lib/concept-editorial.server';
 import type {CatalogVariant, ShopifyCatalogProduct} from '~/lib/shopify-catalog.server';
 import {Inspection, LabFilm, ProductVisual} from './Experience';
@@ -20,17 +21,7 @@ function productAlt(product: ShopifyCatalogProduct, supplied?: string | null): s
     : `${product.name} ${editorial.ui.shopifyImageAltSuffix}`;
 }
 
-function money(variant: CatalogVariant | undefined): string | null {
-  if (!variant?.price) return null;
-  try {
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: variant.price.currencyCode,
-    }).format(Number(variant.price.amount));
-  } catch {
-    return null;
-  }
-}
+const money = (variant: CatalogVariant | undefined) => formatMoney(variant?.price);
 
 function status(product: ShopifyCatalogProduct): string {
   if (!product.complete) return editorial.ui.shopifyStatusDetailsUnavailable;
@@ -233,7 +224,7 @@ export function ShopifyCatalogView({products, concepts = {}, search = false, cat
           aria-current={categoryTitle === name ? 'page' : undefined}>{name}</Link>)}
       </nav>
       <div className="catalog-toolbar">
-        <div className="category-tabs" aria-label="Product categories">{categories.map((item) =>
+        <div className="category-tabs" role="group" aria-label="Product categories">{categories.map((item) =>
           <button key={item} aria-pressed={category === item} onClick={() => update('category', item === 'All tools' ? '' : item)}>{item}</button>)}</div>
         <label className="search-input"><Search size={18} /><span className="sr-only">Search products</span>
           <input type="search" placeholder="Find a tool" value={params.get('q') ?? ''} onChange={(event) => update('q', event.target.value)} /></label>
@@ -270,7 +261,7 @@ export function ShopifyFinderView({products}: {products: ShopifyCatalogProduct[]
         <h1>Find your starting point.</h1>
         <p>Explore products by category. The current collection has no validated body area recommendations.</p>
       </div></div>
-      <div className="category-tabs" aria-label="Product focus">{types.map((type) =>
+      <div className="category-tabs" role="group" aria-label="Product focus">{types.map((type) =>
         <button key={type} aria-pressed={focus === type} onClick={() => setFocus(type)}>{type}</button>)}</div>
       {matches.length ? <div className="product-grid">{matches.map((product, index) =>
         <ProductCard key={product.id} product={product} index={index} />)}</div>

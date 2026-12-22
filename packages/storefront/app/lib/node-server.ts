@@ -9,6 +9,7 @@ import {Hono} from 'hono';
 import {getMimeType} from 'hono/utils/mime';
 import type {StorefrontSettings} from './settings.server.ts';
 import {BoundedHydrogenCache} from './cache.node.ts';
+import {isRestrictedHeader, protectPrivateResponse} from './response-policy.ts';
 import {logSafeError} from './safe-logger.server.ts';
 
 type FetchHandler = {
@@ -34,15 +35,6 @@ type RawRequestState = {
   handlerSettled?: () => void;
 };
 
-const restrictedHeaders = new Set([
-  'forwarded',
-  'oxygen-buyer-ip',
-  'x-shopify-client-ip',
-  'x-shopify-client-ip-sig',
-  'request-id',
-  'x-request-id',
-]);
-
 function inspectRawTarget(target: string | undefined): {pathname: string} | undefined {
   if (!target || !target.startsWith('/') || target.startsWith('//') || target.includes('#')) return undefined;
   const queryOffset = target.indexOf('?');
@@ -64,10 +56,7 @@ function inspectRawTarget(target: string | undefined): {pathname: string} | unde
 
 function stripUntrustedHeaders(request: IncomingMessage, canonicalHost: string): void {
   for (const name of Object.keys(request.headers)) {
-    const normalized = name.toLowerCase();
-    if (restrictedHeaders.has(normalized) || normalized.startsWith('x-forwarded-')) {
-      delete request.headers[name];
-    }
+    if (isRestrictedHeader(name)) delete request.headers[name];
   }
   request.headers.host = canonicalHost;
   const safeRawHeaders: string[] = [];
@@ -155,35 +144,6 @@ async function servePublicFile(
 
 function reservedAssetPath(pathname: string): boolean {
   return pathname === '/favicon.svg' || pathname.startsWith('/assets/') || pathname.startsWith('/media/');
-}
-
-/**
- * HTML, route data (`.data` / turbo-stream), anything setting a cookie and
- * anything without its own cache policy may carry per-visitor state, so shared
- * caches must not store it. Responses that explicitly choose a policy and set
- * no cookie (robots, sitemap) keep their own header.
- */
-function protectPrivateResponse(response: Response, pathname: string): Response {
-  const contentType = response.headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase();
-  let policy: string | null = null;
-  if (contentType === 'text/html') {
-    policy = 'private, no-store, no-transform';
-  } else if (
-    pathname.endsWith('.data')
-    || contentType === 'text/x-script'
-    || response.headers.has('set-cookie')
-    || !response.headers.has('cache-control')
-  ) {
-    policy = 'private, no-store';
-  }
-  if (!policy) return response;
-  const headers = new Headers(response.headers);
-  headers.set('cache-control', policy);
-  return new Response(response.body, {
-    status: response.status,
-    statusText: response.statusText,
-    headers,
-  });
 }
 
 function sanitizeResponseStream(
@@ -332,10 +292,7 @@ function createApplication(options: NodeRuntimeOptions, clientDirectory: string)
       }
       const headers = new Headers(request.headers);
       for (const name of Array.from(headers.keys())) {
-        const normalized = name.toLowerCase();
-        if (restrictedHeaders.has(normalized) || normalized.startsWith('x-forwarded-')) {
-          headers.delete(name);
-        }
+        if (isRestrictedHeader(name)) headers.delete(name);
       }
       headers.set('host', canonicalUrl.host);
       const deadlineController = new AbortController();

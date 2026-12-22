@@ -35,7 +35,8 @@ body {
 }
 button,
 input,
-select {
+select,
+textarea {
   font: inherit;
 }
 button,
@@ -65,7 +66,8 @@ button:focus-visible,
 a:focus-visible,
 input:focus-visible,
 select:focus-visible,
-summary:focus-visible {
+summary:focus-visible,
+textarea:focus-visible {
   outline: 3px solid var(--blue);
   outline-offset: 5px;
 }
@@ -3004,3 +3006,105 @@ main:focus {
 .support-contact-link { display: inline-flex; align-items: center; min-height: 24px; color: var(--blue); font-size: 12px; text-decoration: underline; }
 .support-error .support-contact-link { margin-right: 18px; }
 @media (max-width: 600px) { .support-launcher { right: 16px; bottom: 16px; } .support-panel { right: 16px; bottom: 16px; padding: 20px; max-height: calc(100dvh - 32px); } }
+/* Account pages and the gift note */
+.account h2 {
+  margin-top: 48px;
+  font-size: 26px;
+}
+.account ul {
+  list-style: none;
+  padding: 0;
+}
+.account-nav ul,
+.account-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 26px;
+}
+.account-link {
+  display: inline-block;
+  padding: 9px 0;
+  color: var(--blue-dark);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.account-link[aria-current='page'] {
+  color: var(--ink);
+  font-weight: 650;
+}
+.account table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+.account :is(th, td) {
+  padding: 10px 14px 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.account-form {
+  display: grid;
+  gap: 20px;
+  max-width: 560px;
+}
+.account-form label,
+.shopify-gift-note label {
+  display: block;
+  font-weight: 600;
+}
+.account-form input:not([type='hidden']),
+.shopify-gift-note textarea {
+  width: 100%;
+  min-height: 46px;
+  margin-top: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--muted);
+  border-radius: 3px;
+  background: var(--white);
+  color: inherit;
+}
+.account-form input[aria-invalid='true'] {
+  border: 2px solid var(--ink);
+}
+.account-hint {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.account-error {
+  margin: 6px 0 0;
+  font-weight: 600;
+}
+.account-errors {
+  margin: 24px 0;
+  padding: 18px 22px;
+  border: 2px solid var(--ink);
+}
+.account-errors h2 {
+  margin-top: 0;
+}
+.account-addresses li {
+  padding: 22px 0;
+  border-top: 1px solid var(--line);
+}
+.account-addresses address {
+  font-style: normal;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.account-badge {
+  font-weight: 650;
+}
+.shopify-gift-note {
+  max-width: 560px;
+  margin: 34px 0;
+}
+.shopify-gift-note h2 {
+  font-size: 22px;
+}
+.shopify-related-reason {
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}

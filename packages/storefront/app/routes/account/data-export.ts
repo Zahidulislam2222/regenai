@@ -15,7 +15,7 @@ export async function loader({context}: Route.LoaderArgs) {
     logSafeError('accountExportFailed');
     return new Response(accountCopy.data.exportUnavailable, {status: 503, headers: noStore});
   }
-  const body = {...collected, notice: collected.complete ? null : accountCopy.data.exportTruncated};
+  const body = {...collected, notice: collected.allRecordsIncluded ? null : accountCopy.data.exportTruncated};
   return new Response(JSON.stringify(body, null, 2), {
     headers: {
       ...noStore,

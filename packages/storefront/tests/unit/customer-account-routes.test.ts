@@ -1,3 +1,5 @@
+// @vitest-environment node
+// Node's own Response keeps Set-Cookie readable; the browser-like test environment hides it.
 import {describe, expect, it, vi} from 'vitest';
 import {headers as accountHeaders, loader as accountLoader} from '../../app/routes/account/index';
 import {loader as loginLoader} from '../../app/routes/account/login';
@@ -7,7 +9,7 @@ import {loader as logoutLoader, action as logoutAction} from '../../app/routes/a
 const origin = 'https://store.example.test';
 
 function accountContext(enabled: boolean) {
-  const sdkResponse = new Response(null, {status: 302, headers: {Location: '/account'}});
+  const sdkResponse = new Response(null, {status: 302, headers: {Location: '/account', 'Set-Cookie': 'session=ended'}});
   return {
     settings: {canonicalOrigin: origin, secureCookies: true, customerAccount: {enabled, orderListSize: 2},
       locale: {language: 'EN', country: 'US'}},
@@ -83,6 +85,9 @@ describe('Customer Account API routes', () => {
     const response = await logoutAction({context, request: logoutRequest('POST', origin)} as never);
     expect(response.status).toBe(302);
     expect(context.customerAccount.logout).toHaveBeenCalledWith({postLogoutRedirectUri: '/account'});
+    expect(response.headers.get('Location')).toBe('/account');
+    // The cart may carry the customer's identity, so the browser must forget it, and keep the SDK's own cookie.
+    expect(response.headers.getSetCookie()).toEqual(['session=ended', expect.stringMatching(/^cart=; .*Max-Age=0/)]);
   });
 
   it('does not query orders for a signed-out visitor', async () => {

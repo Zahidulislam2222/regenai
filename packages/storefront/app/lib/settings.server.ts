@@ -58,7 +58,7 @@ type AccountLimits = {
   apiVersion: string;
   orderListSize: number;
   addressListSize: number;
-  dataExport: {pageSize: number; maxPages: number};
+  dataExport: {pageSize: number; maxPages: number; lineItems: number};
 };
 export type CustomerAccountSettings =
   | (AccountLimits & {enabled: true; clientId: string; shopId: string})
@@ -85,6 +85,7 @@ type SettingsInput = Pick<HydrogenEnv, 'PUBLIC_STOREFRONT_API_TOKEN' | 'PUBLIC_S
   CUSTOMER_ACCOUNT_ADDRESS_LIST_SIZE?: string;
   CUSTOMER_ACCOUNT_EXPORT_PAGE_SIZE?: string;
   CUSTOMER_ACCOUNT_EXPORT_MAX_PAGES?: string;
+  CUSTOMER_ACCOUNT_EXPORT_LINE_ITEMS?: string;
   SANDBOX_CART_NOTE_MAX_LENGTH?: string;
   HEADER_MENU_HANDLE?: string;
   FOOTER_MENU_HANDLE?: string;
@@ -127,7 +128,7 @@ const storefrontEnvironmentKeys: readonly (keyof SettingsInput)[] = [
   'PUBLIC_CANONICAL_ORIGIN', 'STOREFRONT_API_VERSION',
   'CUSTOMER_ACCOUNT_ENABLED', 'CUSTOMER_ACCOUNT_API_VERSION', 'CUSTOMER_ACCOUNT_ORDER_LIST_SIZE',
   'CUSTOMER_ACCOUNT_ADDRESS_LIST_SIZE', 'CUSTOMER_ACCOUNT_EXPORT_PAGE_SIZE', 'CUSTOMER_ACCOUNT_EXPORT_MAX_PAGES',
-  'SANDBOX_CART_NOTE_MAX_LENGTH',
+  'CUSTOMER_ACCOUNT_EXPORT_LINE_ITEMS', 'SANDBOX_CART_NOTE_MAX_LENGTH',
   'HEADER_MENU_HANDLE',
   'FOOTER_MENU_HANDLE', 'HYDROGEN_CACHE_NAMESPACE', 'SESSION_COOKIE_NAME',
   'SESSION_COOKIE_MAX_AGE_SECONDS', 'ANALYTICS_ENABLED', 'SENTRY_ENABLED',
@@ -344,9 +345,11 @@ export function loadStorefrontSettings(input: SettingsInput): StorefrontSettings
       input.CUSTOMER_ACCOUNT_ADDRESS_LIST_SIZE, 'CUSTOMER_ACCOUNT_ADDRESS_LIST_SIZE', 20, 1, 100),
     dataExport: {
       pageSize: boundedInteger(
-        input.CUSTOMER_ACCOUNT_EXPORT_PAGE_SIZE, 'CUSTOMER_ACCOUNT_EXPORT_PAGE_SIZE', 25, 1, 50),
+        input.CUSTOMER_ACCOUNT_EXPORT_PAGE_SIZE, 'CUSTOMER_ACCOUNT_EXPORT_PAGE_SIZE', 10, 1, 50),
       maxPages: boundedInteger(
-        input.CUSTOMER_ACCOUNT_EXPORT_MAX_PAGES, 'CUSTOMER_ACCOUNT_EXPORT_MAX_PAGES', 10, 1, 40),
+        input.CUSTOMER_ACCOUNT_EXPORT_MAX_PAGES, 'CUSTOMER_ACCOUNT_EXPORT_MAX_PAGES', 20, 1, 40),
+      lineItems: boundedInteger(
+        input.CUSTOMER_ACCOUNT_EXPORT_LINE_ITEMS, 'CUSTOMER_ACCOUNT_EXPORT_LINE_ITEMS', 25, 1, 50),
     },
   };
   if (accountEnabled && origin.protocol !== 'https:') {
@@ -365,6 +368,8 @@ export function loadStorefrontSettings(input: SettingsInput): StorefrontSettings
     : {enabled: false, ...accountLimits};
 
   const analyticsEnabled = flag(input, 'ANALYTICS_ENABLED', false);
+  // Shopify analytics consent needs the Storefront API relay, which stays closed (ADR-022).
+  if (analyticsEnabled) invalid('ANALYTICS_ENABLED');
   const sentryEnabled = flag(input, 'SENTRY_ENABLED', false);
   const dsnValue = input.SENTRY_STOREFRONT_DSN;
   if (sentryEnabled && !dsnValue) invalid('SENTRY_STOREFRONT_DSN');
