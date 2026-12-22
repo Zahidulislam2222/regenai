@@ -4,6 +4,7 @@ from unittest.mock import AsyncMock
 import pytest
 from fastapi.testclient import TestClient
 
+from regenai_assistant.app import create_app
 from regenai_assistant.integrations import ConnectionError
 from regenai_assistant.models import TicketInput
 from regenai_assistant.store import Conflict
@@ -211,6 +212,32 @@ async def test_a_failed_lock_release_does_not_report_a_finished_action_as_uncert
     def locked(_: str) -> None:
         raise sqlite3.OperationalError("database is locked")
 
+    real = store.release_action
     monkeypatch.setattr(store, "release_action", locked)
     done = await adapters.execute(ticket["id"], ticket["version"], "approve")
     assert done["state"] == "completed" and done["execution"]["message"] == "message-1"
+    monkeypatch.setattr(store, "release_action", real)
+    store.hold_interrupted_actions()
+    audit = store.get("merchant", "audit", done["execution_audit_id"])
+    assert audit["event"] == "live_action_completed"
+
+
+async def test_no_live_action_starts_until_cut_off_ones_are_settled(settings, monkeypatch) -> None:
+    def locked() -> None:
+        raise sqlite3.OperationalError("database is locked")
+
+    app = create_app(settings, run_worker=False)
+    monkeypatch.setattr(app.state.store, "hold_interrupted_actions", locked)
+    with TestClient(app, base_url=settings.public_origin) as client:
+        assert client.get(settings.base_path + "/health").status_code < 500
+        ticket, order = await prepared(client)
+        adapters = app.state.integrations
+        monkeypatch.setattr(adapters, "lookup_order", AsyncMock(return_value=order))
+        graphql = AsyncMock(return_value=REFUNDED)
+        monkeypatch.setattr(adapters, "graphql", graphql)
+        with pytest.raises(sqlite3.OperationalError):
+            await adapters.execute(ticket["id"], ticket["version"], "approve")
+        graphql.assert_not_called()
+        assert app.state.store.get("merchant", "ticket", ticket["id"])["state"] == (
+            "awaiting_approval"
+        )

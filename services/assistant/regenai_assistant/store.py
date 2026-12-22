@@ -241,13 +241,28 @@ class Store:
         )
 
     def hold_interrupted_actions(self) -> None:
-        """Run before the first request: then nothing can be running, so an "executing" ticket
-        was cut off, and a finished ticket that still locks its order only missed the release."""
+        """Run before this process starts any live action: then an "executing" ticket was cut
+        off, and a finished ticket that still locks its order only missed the release."""
+        with self.db() as db:
+            locked = {row["ticket_id"] for row in db.execute("SELECT ticket_id FROM action_locks")}
         for ticket in self.list("merchant", "ticket"):
             if ticket["state"] == "executing":
                 self.hold_action(ticket)
-            elif ticket["state"] == "completed":
-                self.release_action(ticket["id"])
+            elif ticket["state"] == "completed" and ticket["id"] in locked:
+                self.finish_action(ticket)
+
+    def finish_action(self, ticket: dict) -> None:
+        self.release_action(ticket["id"])
+        self.put(
+            "merchant",
+            "audit",
+            ticket["execution_audit_id"],
+            {
+                "event": "live_action_completed",
+                "detail": {"ticket": ticket["id"]},
+                "time": time.time(),
+            },
+        )
 
     def release_action(self, ticket_id: str) -> None:
         with self.db() as db:

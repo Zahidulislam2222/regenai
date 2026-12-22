@@ -69,7 +69,11 @@ def create_app(settings: Settings | None = None, run_worker: bool = True) -> Fas
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-        store.hold_interrupted_actions()
+        try:
+            integrations.recover_actions()
+        except sqlite3.Error:
+            # Reading and chat still work; the first live action tries again and stops if it fails.
+            logger.error("cut-off actions were not settled: database unavailable")
         task = (
             asyncio.create_task(worker_loop(store, workflow, integrations)) if run_worker else None
         )

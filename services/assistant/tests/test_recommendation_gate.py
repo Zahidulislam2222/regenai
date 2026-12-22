@@ -130,6 +130,11 @@ def test_invented_key_names_never_reach_the_audit(session: TestClient, monkeypat
         "Hemos reembolsado 89.00 USD a su tarjeta.",
         "Su pedido fue reembolsado.",
         "Ya se ha emitido el reembolso.",
+        "Hemos realizado el reembolso.",
+        "Le hemos hecho el reembolso de 89 USD.",
+        "Su dinero ya fue reintegrado.",
+        "Se reembolsó su pedido.",
+        "Su reembolso ya está en camino.",
     ],
 )
 def test_reply_that_claims_an_action_goes_to_a_person(
@@ -156,6 +161,10 @@ def test_neutral_replies_are_not_flagged(session: TestClient, monkeypatch) -> No
         "Once approved, your refund will be processed within a few days.",
         "Refunds are issued after the owner verifies the order.",
         "No refund has been issued yet; the owner will confirm.",
+        "Reembolsamos los artículos dañados dentro de los 30 días.",
+        "Todavía no le hemos reembolsado; el equipo lo confirmará.",
+        "Aún no se ha emitido el reembolso.",
+        "Su pedido fue enviado el lunes.",
     ):
         answer = json.loads(model("reply", 0))
         answer["reply"] = reply

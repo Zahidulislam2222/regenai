@@ -61,6 +61,7 @@ class Integrations:
         self.workflow = workflow
         self.catalog = content("connectors.json")
         self.oauth = content("oauth.json")
+        self.recovered = False
 
     def validate_url(self, provider: str, supplied: str) -> str:
         spec = self.catalog.get(provider)
@@ -425,6 +426,12 @@ class Integrations:
             "use the approved draft and complete its delivery verification"
         )
 
+    def recover_actions(self) -> None:
+        """Once per process, before its first live action. A storage error stops that action."""
+        if not self.recovered:
+            self.store.hold_interrupted_actions()
+            self.recovered = True
+
     async def execute(self, ticket_id: str, version: int, decision: str) -> dict:
         ticket = self.store.get("merchant", "ticket", ticket_id)
         if not ticket:
@@ -441,6 +448,7 @@ class Integrations:
             raise Conflict(
                 "Live financial and outbound actions are disabled in deployment settings"
             )
+        self.recover_actions()
         rules = self.workflow.rulebook("merchant")
         if rules["version"] != ticket["rulebook_version"]:
             raise Conflict("Policy changed; generate a new recommendation")
@@ -534,17 +542,7 @@ class Integrations:
                 executing["version"],
             )
             try:
-                self.store.release_action(ticket_id)
-                self.store.put(
-                    "merchant",
-                    "audit",
-                    executing["execution_audit_id"],
-                    {
-                        "event": "live_action_completed",
-                        "detail": {"ticket": ticket_id},
-                        "time": time.time(),
-                    },
-                )
+                self.store.finish_action(result)
             except (Conflict, sqlite3.Error):
                 # The action is done and saved as completed; the next start releases the order.
                 logger.error("a completed action kept its order lock; ticket %s", ticket_id)
