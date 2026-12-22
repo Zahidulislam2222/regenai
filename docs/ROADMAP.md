@@ -4,6 +4,8 @@ Updated 2026-12-22. Steps follow their dependencies, not fixed dates: a step sta
 
 ## Overview
 
+![Roadmap: the foundation is finished; next come opening the store, dependable service, growth to 100,000 people and growth to more than one million people at once.](images/roadmap.png)
+
 | Stage | Goal | Status |
 |---|---|---|
 | Foundation | Storefront, assistant, merchant app, releases, recovery | Done, 22 December 2026 |
