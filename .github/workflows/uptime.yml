@@ -1,7 +1,7 @@
 name: Uptime check
 
-# Runs outside the server it watches. A failure opens one issue, which GitHub sends to the
-# repository owner; recovery closes it. GitHub may start scheduled runs late or skip some.
+# Runs outside the server it watches. A failure opens one issue assigned to the repository owner, and
+# GitHub also emails whoever owns the schedule about the failed run; recovery closes the issue. GitHub may start scheduled runs late or skip some.
 on:
   schedule:
     - cron: '7,17,27,37,47,57 * * * *'
@@ -58,7 +58,7 @@ jobs:
             | TITLE="$title" jq -r '[.[] | select(.title == env.TITLE)][0].number // empty')"
           if [ "$OUTCOME" != success ]; then
             body="$(printf '%s\n\n%s\n' "$REPORT" "$RUN_URL")"
-            if [ -z "$open" ]; then gh issue create --title "$title" --body "$body"; fi
+            if [ -z "$open" ]; then gh issue create --title "$title" --body "$body" --assignee "$GITHUB_REPOSITORY_OWNER"; fi
             exit 1
           elif [ -n "$open" ]; then
             gh issue close "$open" --comment "$(printf 'the site answers correctly again.\n\n%s' "$RUN_URL")"
