@@ -92,6 +92,21 @@ Kubernetes, microservices and sharding are not assumed. They are introduced only
 
 Each tier adds real cost: more compute, a load balancer, managed state, monitoring retention, egress and possibly a higher Shopify plan. Costs are quoted at procurement time from current provider pricing, not estimated here. No paid resource is provisioned without explicit owner approval.
 
+### Decision register for paid growth
+
+Nothing below is bought or approved. Each row names what must be measured first, so growth follows evidence. Prices are read from the provider on the day of the decision and approved by the owner before any order.
+
+| Step | Trigger to decide | What changes | Moving over and going back | Cost is counted per |
+|---|---|---|---|---|
+| CDN caching of public pages | Origin CPU above 60% for 15 minutes at peak, or p95 above 1 s | Cache headers in `response-policy.ts` and a Cloudflare rule; private pages stay `no-store` | Switch the rule off | Plan and rule features |
+| Second independent host and load balancer | Any single-host outage that uses the monthly error budget, or T1 traffic | [`deploy/local-scale`](../deploy/local-scale/compose.yaml) layout on two hosts | Point the balancer at one host | Host month, balancer month, egress |
+| Outside monitoring with two regions | Before the first paying customer | [`uptime.yml`](../.github/workflows/uptime.yml) replaced or joined by a second prober | Keep the existing check | Check frequency and region |
+| Managed database for the assistant | More than one assistant copy, or more than one client | `store.py` behind the same methods; see §11 | Encrypted copy restored into the old database | Instance month, storage, backup storage |
+| Durable queue for webhooks and jobs | Webhook processing later than 5 minutes, or queue age growing for an hour | Merchant webhook handlers and `worker.py` | Drain the queue, then return to direct handling | Messages |
+| Central logs, metrics and traces | More than one host | Existing structured logs sent to a collector | Stop the export | Ingested volume and retention days |
+| Load generators outside this computer | Before any capacity claim above the local test | Profile files in [`tests/load`](../tests/load/profiles/local-smoke.json) | Remove the generators | Generator hours and egress |
+| Shopify plan or capacity review | Checkout throttling, or a planned flash sale | Merchant's contract with Shopify | Contract terms | Plan month |
+
 ## 8. How capacity will be proven
 
 A capacity claim takes this form, and only this form:
@@ -106,7 +121,7 @@ Test programme (k6, arrival-rate executors, scenarios defined in [WORKLOAD-CONTR
 4. **Failure tests** — kill an instance, slow down an upstream, and verify recovery and no retry storms.
 5. **Tier tests** — T1 and T2 against staging with stubbed Shopify; T3 only with provider coordination. Shopify, Cloudflare and shared hosts are never flooded without authorization.
 
-CI fails on missed thresholds, dropped iterations or missing scenarios. The current load workflow is manual and opt-in. Missing scenarios fail prerequisites; executable profiles and measured results remain due. A gated workflow alone is not capacity evidence.
+CI fails on missed thresholds, dropped iterations or missing scenarios. The load workflow is started by hand and runs the one built scenario, a local browse test within the approved limits. The programme above has not started: it needs higher limits than the owner has approved.
 
 ## 9. Evidence status
 
