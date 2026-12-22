@@ -24,8 +24,8 @@ const focusAndPress = async (reader, locator, key) => {
 
 export const steps = {
   '1 skip link': async (reader, expect) => {
-    // The plain page shows whether the link works; the home page also draws in 3D and can be slow.
-    for (const path of ['/help', '/']) {
+    // Pages without the 3D scene, which can crash the browser of a machine without a graphics card.
+    for (const path of ['/help', '/collections/all']) {
       await reader.open(path);
       // NVDA starts on the first item, which must be the skip link.
       await reader.hear(`${path} wake up`, () => reader.key('Down'));

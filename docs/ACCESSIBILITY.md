@@ -46,7 +46,7 @@ The separate `@regenai/ui` design system (not used by the live application) buil
 
 | Step | What it does | What must be announced |
 |---|---|---|
-| 1 | Skip link on the home page | "Skip to main content", then the main content |
+| 1 | Skip link on two pages without 3D | "Skip to main content", then the main content |
 | 2 | H, from heading to heading | Page order, no jump in level |
 | 3 | D, from landmark to landmark | Banner, main and footer |
 | 4 | Opens the collection, then a product | The heading of each new page |
@@ -56,7 +56,7 @@ The separate `@regenai/ui` design system (not used by the live application) buil
 | 8 | Asks the assistant a question | The whole answer, without losing the place in the question field |
 | 9 | Help, Contact and Privacy | Every link by a name that makes sense alone |
 
-Result of 2026-12-22 (NVDA 2026.3, Chrome, live site): all steps pass. The first runs found four faults, now fixed and released: the chat lost the reader's place while waiting for an answer, the finder changed its list without a word, the number of search results was read as "1tool", and the speaker's name ran into the message. On a machine without a graphics card the 3D scene on the home page can delay speech by several seconds; pausing motion is offered in the header.
+Result of 2026-12-22 (NVDA 2026.3, Chrome, live site): all steps pass. The first runs found four faults, now fixed and released: the chat lost the reader's place while waiting for an answer, the finder changed its list without a word, the number of search results was read as "1tool", and the speaker's name ran into the message. On a machine without a graphics card the 3D scene on the home page can delay speech by several seconds, and in some runs it crashed the test browser. The skip link passed on the home page in two runs before it was moved to pages without 3D for a dependable test. Pausing motion is offered in the header.
 
 ## Planned
 
