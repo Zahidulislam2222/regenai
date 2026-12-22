@@ -24,16 +24,19 @@ const focusAndPress = async (reader, locator, key) => {
 
 export const steps = {
   '1 skip link': async (reader, expect) => {
-    await reader.open('/');
-    // NVDA starts on the first item, which must be the skip link.
-    await reader.key('Down');
-    const first = await reader.hear('first item', () => reader.key('Ctrl+Home'));
-    expect(/skip to main content/i.test(first), 'the page does not start with the skip link');
-    await reader.hear('Enter', () => reader.key('Enter'), settle);
-    const moved = await reader.page.evaluate(() => [location.hash, document.activeElement?.id].join(' '));
-    expect(moved === '#main-content main-content', `the page did not move the focus: "${moved}"`);
-    const next = await reader.hear('Down', () => reader.key('Down'));
-    expect(next && !/navigation|regenai home/i.test(next), 'the reading position did not move past the navigation');
+    // The plain page shows whether the link works; the home page also draws in 3D and can be slow.
+    for (const path of ['/help', '/']) {
+      await reader.open(path);
+      // NVDA starts on the first item, which must be the skip link.
+      await reader.key('Down');
+      const first = await reader.hear(`${path} first item`, () => reader.key('Ctrl+Home'));
+      expect(/skip to main content/i.test(first), `${path} does not start with the skip link`);
+      await reader.hear(`${path} Enter`, () => reader.key('Enter'), settle);
+      const moved = await reader.page.evaluate(() => [location.hash, document.activeElement?.id].join(' '));
+      expect(moved === '#main-content main-content', `${path} did not move the focus: "${moved}"`);
+      const next = await reader.hear(`${path} Down`, () => reader.key('Down'));
+      expect(next && !/navigation|regenai home/i.test(next), `${path}: the reading position did not move past the navigation`);
+    }
   },
   '2 headings': async (reader, expect) => {
     await reader.open('/');

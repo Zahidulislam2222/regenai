@@ -23,8 +23,9 @@ permissions:
   contents: read
   issues: write
 
+# A manual or pull request run must not push a waiting scheduled check out of the queue.
 concurrency:
-  group: uptime
+  group: uptime-${{ github.event_name }}
   cancel-in-progress: false
 
 jobs:
