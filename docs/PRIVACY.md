@@ -1,6 +1,6 @@
 # Privacy and data inventory
 
-Updated 2026-10-08. Related: [COMPLIANCE.md](COMPLIANCE.md), [SECURITY-MODEL.md](SECURITY-MODEL.md), [Support Studio](ASSISTANT.md).
+Updated 2026-12-22. Related: [COMPLIANCE.md](COMPLIANCE.md), [SECURITY-MODEL.md](SECURITY-MODEL.md), [Support Studio](ASSISTANT.md).
 
 ## Part A — Current storefront and support service
 
@@ -14,6 +14,8 @@ The main storefront has ordering closed and collects no payment. The same domain
 | Image attachments | Sent to the configured model for analysis; attachment bytes are not persisted | Attach only information you intend to share |
 | Voice | Optional browser speech service may process audio; playback uses browser voices | Type instead, or leave voice controls off |
 | Support tickets and approvals | Encrypted operational records, history and audit; may include supplied email and order details | Export privately; audit/history remain after conversation erasure |
+| Backups of the assistant database | An encrypted copy every 15 minutes on the server (at most 96, about one day) and one encrypted copy a day on the operator's computer, kept six days | Erasing a conversation is recorded; a restore repeats every erasure recorded since the copy before it serves data. The copies themselves expire within the retention period |
+| Customer account pages (staging only; closed on the live site) | Orders, addresses and profile are read from Shopify for the signed-in customer and are not stored by the storefront; an export is built on request and is not kept | Edit the profile and addresses, download the data, or sign out |
 | Owner and connector credentials | Server-only secrets and encrypted connector records; never returned to the browser | Owner manages delegated access and revocation |
 | Payment information | No payment form, card processing or enabled public checkout | Ordering remains closed |
 
@@ -66,7 +68,7 @@ When the Hydrogen storefront connects to a real Shopify store, personal data wil
 | Assistant data processing and erase controls | **Verified** by source and real HTTP checks; broader infrastructure retention review remains due |
 | Finder answers not persisted | **Verified** in source (in-memory state only) |
 | Telemetry redaction tests | **Built** for the storefront server logger; full coverage planned |
-| Shopify mandatory privacy webhooks | **Locally built and HTTP-tested**; remote D1 migrations, subscriptions, real delivery and operational response are unverified, so merchant release remains blocked |
+| Shopify mandatory privacy webhooks | **On staging**: separate database, subscriptions released with the app version, and a delivery sent by Shopify passed the signature check. Shopify's fixed sample names a placeholder shop and is refused as intended, so an accepted delivery needs a real event after the app is installed; merchant release remains blocked until then |
 | Consent management | **Planned** (only needed if optional tracking is added) |
 | Processor register and legal review | **Planned** — required before real customers |
 

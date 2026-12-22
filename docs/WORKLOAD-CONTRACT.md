@@ -1,7 +1,7 @@
 # Workload contract — candidate baseline
 
-Updated: 2026-10-08
-Status: design assumptions only. No load test was run and no capacity was measured.
+Updated: 2026-12-22
+Status: the local request smoke profile is built and has been run. Every other profile is a design assumption, and no capacity was measured.
 
 This contract gives future S01/S04 work a reproducible starting point. It describes candidate scenarios, input ownership, acceptance evidence and a local safety proposal. The maintainer has approved a conservative local-only smoke envelope below; that is not authorization for remote or third-party testing. The master plan owns product workload goals; the reviewed machine-readable profile/config is to own executable smoke limits and thresholds when implemented. Markdown is explanatory and must never be parsed at runtime. Keep its prose synchronized with the validated profile and master plan.
 
@@ -89,7 +89,16 @@ Test distinct cases: warm public browse, cold cache, hot product, personalized c
 
 ## Current evidence
 
-No workload profile, k6 scenario, generator run, performance result, or capacity evidence was created by this document. Current status: **contract drafted; profile and executable tests planned; capacity unverified**. Candidate route assumptions are explicitly and should be revised from the actual feature routes, asset/dependency inventory and observed flows when those are inspected; they are not a forecast and do not need approval as business facts.
+| Item | Result (2026-12-22) |
+|---|---|
+| Profile and scenario | [`local-smoke.json`](../tests/load/profiles/local-smoke.json), [`browse.js`](../tests/load/scenarios/browse.js) |
+| Command | `bash scripts/load-smoke.sh IMAGE OUTPUT_DIR` |
+| Environment | One developer computer; two storefront containers and a Caddy balancer on a Docker network without internet; fixture catalogue |
+| Load | 5 virtual users, 2 request starts per second, 60 seconds, 111 requests, no missed starts |
+| Result | 0 failed requests, 333 of 333 checks passed; median 11 ms, p95 49 ms, p99 75 ms |
+| Failure during the run | One storefront copy was stopped and started again; the balancer moved its requests to the other |
+
+The first run failed one request: the balancer waited 3 seconds for the stopped copy, as long as its whole retry window. A shorter connection timeout fixed that. This run proves the setup and the failover, not a capacity; no tier in [SCALABILITY.md](SCALABILITY.md) is measured.
 
 ## Assistant workload extension
 
@@ -97,4 +106,4 @@ Retain the local smoke envelope above. Add separate profiles for chat sessions, 
 
 Each profile records active sessions, admitted/rejected starts, message cadence, in-flight model calls, token/image/context distributions, queue age, database contention, provider fan-out and error/cost limits. Test budget exhaustion, stalled worker leases, concurrent changed-policy approval, ambiguous external results, deletion and hot-tenant isolation. Measure provider-adapter throughput separately from real model latency/quota results.
 
-The 10k/100k/1M tiers require source/config/profile provenance and independently named frontend, assistant and provider workloads. A static-page benchmark or two real model checks cannot prove shared system capacity. No new load run is performed by this documentation update.
+The 10k/100k/1M tiers require source/config/profile provenance and independently named frontend, assistant and provider workloads. A static-page benchmark or two real model checks cannot prove shared system capacity. No assistant load run has been made.

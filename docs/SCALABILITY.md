@@ -116,12 +116,12 @@ CI fails on missed thresholds, dropped iterations or missing scenarios. The curr
 | Hydrogen frontend behind Cloudflare with immutable browser asset caching | **Live** | [FRONTEND-DEPLOYMENT.md](FRONTEND-DEPLOYMENT.md); cache headers in [`deploy/frontend/nginx.conf`](../deploy/frontend/nginx.conf) |
 | Typed settings boundary for the storefront | **Built** | Storefront settings unit tests |
 | Bounded, public-only Node cache with private-data isolation tests | **Built** | `packages/storefront/tests/unit/cache-node.test.ts`, `hydrogen-node-privacy.test.ts`; integrated acceptance pending |
-| Stateless multi-instance storefront behind a balancer | **Planned** | PROJECT_PLAN S02/S05 |
+| Stateless multi-instance storefront behind a balancer | **Verified locally** | Two copies behind Caddy on one computer; one copy stopped and started again during the run, 0 of 111 requests failed (2026-12-22). [`deploy/local-scale`](../deploy/local-scale/compose.yaml). Independent hosts are not built |
 | Buyer-IP forwarding to Storefront API | **Planned** | Required before any load test against Shopify |
 | Queue-backed idempotent webhooks | **Planned** | PROJECT_PLAN C07/S03 |
-| k6 scenarios with failing CI thresholds | **Planned** | PROJECT_PLAN S04 |
-| Measured per-instance throughput `P` | **Not measured** | Test 1 in §8 |
-| Highest measured concurrent sessions | **Not measured** | — |
+| k6 scenario with failing thresholds | **Built** | [`tests/load`](../tests/load/scenarios/browse.js); started by hand in GitHub Actions, refuses a profile above the approved limits |
+| Measured per-instance throughput `P` | **Not measured** | The approved local limit is 2 request starts per second, far below saturation. Test 1 in §8 needs an owner decision |
+| Highest measured load | **2 request starts/s, 5 virtual users, 60 s** | Median 11 ms, p95 49 ms, p99 75 ms on a developer computer without internet; not a capacity figure |
 
 ## 10. Assistant workload and AI concurrency
 
