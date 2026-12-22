@@ -1,7 +1,7 @@
 import {fireEvent, render, screen, within} from '@testing-library/react';
 import {MemoryRouter} from 'react-router';
 import {describe, expect, it} from 'vitest';
-import {ShopifyCatalogView, ShopifyHomeView, ShopifyProductView} from '../../app/features/recovery/ShopifyCatalogViews';
+import {ShopifyCatalogView, ShopifyFinderView, ShopifyHomeView, ShopifyProductView} from '../../app/features/recovery/ShopifyCatalogViews';
 import type {ShopifyCatalogProduct} from '../../app/lib/shopify-catalog.server';
 
 const product: ShopifyCatalogProduct = {
@@ -23,6 +23,16 @@ const product: ShopifyCatalogProduct = {
 };
 
 describe('Shopify concept product page', () => {
+  it('announces how many tools a finder choice leaves', () => {
+    const other = {...product, id: 'gid://shopify/Product/102', handle: 'regenai-concept-roller',
+      name: 'Form Roller', kind: 'Mobility roller'};
+    render(<MemoryRouter><ShopifyFinderView products={[product, other]} /></MemoryRouter>);
+    expect(screen.getByRole('status')).toHaveTextContent('2 tools to explore');
+    const choices = within(screen.getByRole('group', {name: 'Product focus'})).getAllByRole('button');
+    fireEvent.click(choices[choices.length - 1]!);
+    expect(screen.getByRole('status')).toHaveTextContent('1 tool to explore');
+  });
+
   it('links the paused Pulse inspection to its validated Shopify route and shows the poster', () => {
     const view = render(<MemoryRouter><ShopifyHomeView products={[product]}
       sceneProduct={product} paused /></MemoryRouter>);

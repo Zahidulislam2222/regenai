@@ -101,7 +101,8 @@ export function SupportAssistant() {
           aria-label={ui.assistant_conversation}>
           {!messages.length && <p className="support-welcome">{ui.assistant_welcome}</p>}
           {messages.map((item) => <div className={`support-message ${item.role}`} key={item.id}>
-            <span className="eyebrow">{item.role === 'user' ? ui.assistant_you : ui.assistant_label}</span>
+            <span className="eyebrow">{item.role === 'user' ? ui.assistant_you : ui.assistant_label}
+              <span className="sr-only">: </span></span>
             <p>{item.text}</p>
           </div>)}
           {busy && <p className="small muted" role="status">{ui.assistant_thinking}</p>}
@@ -114,8 +115,9 @@ export function SupportAssistant() {
         <form className="support-compose" onSubmit={(event) => void send(event)}>
           <label className="sr-only" htmlFor="support-message">{ui.assistant_message}</label>
           <input id="support-message" value={message} onChange={(event) => setMessage(event.target.value)}
-            placeholder={ui.assistant_placeholder} maxLength={limit} disabled={!ready || busy} />
-          <button type="submit" disabled={!ready || busy || !message.trim()}
+            placeholder={ui.assistant_placeholder} maxLength={limit} disabled={!ready} readOnly={busy} />
+          {/* Not `disabled`: a control that turns off while it has focus loses the reading position. */}
+          <button type="submit" disabled={!ready} aria-disabled={busy || !message.trim()}
             aria-label={ui.assistant_send}><Send size={19} /></button>
         </form>
         {contact && <a className="support-studio-link support-contact-link" href={contact}>

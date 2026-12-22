@@ -103,6 +103,9 @@ function ShopifyComparison({products, concepts, remove, sandboxCartEnabled}: {
   </section>;
 }
 
+/** Announced to screen readers when a choice changes the list. */
+const toolCount = (count: number) => `${count} ${count === 1 ? 'tool' : 'tools'} to explore`;
+
 export function ShopifyHomeView({products, sceneProduct, paused}: {
   products: ShopifyCatalogProduct[];
   sceneProduct: ShopifyCatalogProduct | null;
@@ -234,7 +237,7 @@ export function ShopifyCatalogView({products, concepts = {}, search = false, cat
             <option value="price-asc">Price: low to high</option><option value="price-desc">Price: high to low</option>
           </select></label>
       </div>
-      <div className="results-summary"><span role="status">{filtered.length} {filtered.length === 1 ? 'tool' : 'tools'} to explore</span>
+      <div className="results-summary"><span role="status">{toolCount(filtered.length)}</span>
         <span>{sandboxCartEnabled ? editorial.ui.shopifySandboxCollectionStatus
           : 'DESIGN STUDIES / ORDERING NOT OPEN'}</span></div>
       <ShopifyComparison products={selectedProducts} concepts={concepts} remove={toggleComparison}
@@ -263,6 +266,7 @@ export function ShopifyFinderView({products}: {products: ShopifyCatalogProduct[]
       </div></div>
       <div className="category-tabs" role="group" aria-label="Product focus">{types.map((type) =>
         <button key={type} aria-pressed={focus === type} onClick={() => setFocus(type)}>{type}</button>)}</div>
+      <div className="results-summary"><p role="status">{toolCount(matches.length)}</p></div>
       {matches.length ? <div className="product-grid">{matches.map((product, index) =>
         <ProductCard key={product.id} product={product} index={index} />)}</div>
         : <div className="empty-state"><h2>No products available</h2><p>No products are published to this storefront yet.</p></div>}

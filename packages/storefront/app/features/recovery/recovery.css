@@ -3001,7 +3001,7 @@ main:focus {
 .support-compose { display: flex; gap: 8px; margin-top: 16px; }
 .support-compose input { min-width: 0; width: 100%; border: 1px solid var(--line); border-radius: 3px; padding: 13px; background: var(--white); color: var(--ink); font-size: 16px; }
 .support-compose button { min-width: 46px; border: 0; border-radius: 3px; color: var(--white); background: var(--blue); }
-.support-compose button:disabled { opacity: .45; }
+.support-compose button:disabled, .support-compose button[aria-disabled='true'] { opacity: .45; }
 .support-studio-link { display: flex; align-items: center; gap: 8px; color: var(--blue); font: 10px var(--mono); margin-top: 18px; }
 .support-contact-link { display: inline-flex; align-items: center; min-height: 24px; color: var(--blue); font-size: 12px; text-decoration: underline; }
 .support-error .support-contact-link { margin-right: 18px; }

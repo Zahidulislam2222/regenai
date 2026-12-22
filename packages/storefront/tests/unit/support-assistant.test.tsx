@@ -108,4 +108,33 @@ describe('storefront support assistant', () => {
       method: 'POST', credentials: 'same-origin', body: JSON.stringify({message: 'Can I order?'}),
     }));
   });
+
+  it('keeps the reading position in the question field while an answer is on its way', async () => {
+    let answer: (value: unknown) => void = () => undefined;
+    const fetch = vi.fn()
+      .mockResolvedValueOnce({ok: true, json: async () => ({role: 'demo'})})
+      .mockResolvedValueOnce({ok: true, json: async () => ({message_max_chars: 4000})})
+      .mockResolvedValueOnce({ok: true, json: async () => ({messages: []})})
+      .mockReturnValueOnce(new Promise((resolve) => {answer = resolve;}));
+    vi.stubGlobal('fetch', fetch);
+    render(<SupportAssistant />);
+    fireEvent.click(screen.getByRole('button', {name: ui.assistant_label}));
+    const field = screen.getByLabelText(ui.assistant_message);
+    await waitFor(() => expect(field).toBeEnabled());
+    field.focus();
+    fireEvent.change(field, {target: {value: 'Can I order?'}});
+    const form = field.closest('form')!;
+    fireEvent.submit(form);
+    await screen.findByText(ui.assistant_thinking);
+    // A disabled element loses focus, and a screen reader then starts again at the top.
+    expect(field).toBeEnabled();
+    expect(field).toHaveAttribute('readonly');
+    expect(field).toHaveFocus();
+    expect(screen.getByRole('button', {name: ui.assistant_send})).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.submit(form);
+    expect(fetch).toHaveBeenCalledTimes(4);
+    answer({ok: true, json: async () => ({answer: 'Ordering is not open yet.'})});
+    await screen.findByText('Ordering is not open yet.');
+    expect(field).toHaveFocus();
+  });
 });
