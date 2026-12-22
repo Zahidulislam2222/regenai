@@ -10,6 +10,11 @@ on:
       origin:
         description: 'Leave empty for the live site. Another address uses its own test alert.'
         required: false
+  # Proves a change to the check itself; it uses the test alert.
+  pull_request:
+    paths:
+      - '.github/workflows/uptime.yml'
+      - '.github/scripts/uptime-probe.mjs'
 
 env:
   LIVE_ORIGIN: https://regenai.zahidul-islam.com
@@ -24,6 +29,7 @@ concurrency:
 
 jobs:
   probe:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -41,12 +47,13 @@ jobs:
           OUTCOME: ${{ steps.probe.outcome }}
           REPORT: ${{ steps.probe.outputs.report }}
           CUSTOM_ORIGIN: ${{ inputs.origin }}
+          EVENT: ${{ github.event_name }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
           title='uptime alert: the live site is not answering correctly'
-          # A manual check of another address must neither open nor close the real alert.
-          if [ -n "$CUSTOM_ORIGIN" ]; then title='uptime alert test: another address is not answering correctly'; fi
+          # A check of another address or of a pull request must neither open nor close the real alert.
+          if [ -n "$CUSTOM_ORIGIN" ] || [ "$EVENT" = pull_request ]; then title='uptime alert test: another address is not answering correctly'; fi
           open="$(gh issue list --state open --author "github-actions[bot]" --limit 100 --json number,title \
             | TITLE="$title" jq -r '[.[] | select(.title == env.TITLE)][0].number // empty')"
           if [ "$OUTCOME" != success ]; then
